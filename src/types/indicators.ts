@@ -33,7 +33,8 @@ export interface HODLODPoint {
 export interface ActiveTickerStats {
   symbol: string;
   vwap: number;
-  rvol: number;
+  /** Relative volume vs the configured baseline. Null when no baseline is configured. */
+  rvol: number | null;
   atr: number;
   hod: number;
   lod: number;

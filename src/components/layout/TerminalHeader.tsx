@@ -21,12 +21,26 @@ interface TerminalHeaderProps {
   onSelectSymbol: (symbol: string) => void;
   brokerSnapshot: TzConnectionSnapshot | null;
   onReconnectBroker: () => void;
-  marketDataStatus: { connected: boolean; name: string };
+  marketData: {
+    name: string;
+    connected: boolean;
+    dataQuality: 'REALTIME' | 'DELAYED' | 'DISCONNECTED';
+    sessionPhase?: 'CLOSED' | 'PRE_MARKET' | 'REGULAR' | 'AFTER_HOURS';
+    errorMessage?: string;
+    warningMessage?: string;
+  };
   eodArmed: boolean;
   onToggleEodArmed: () => void;
 }
 
 const QUICK_SYMBOLS = ['NVDA', 'TSLA', 'AAPL', 'AMD', 'SPY', 'QQQ'];
+
+const SESSION_PHASE_LABEL: Record<string, { label: string; color: string }> = {
+  REGULAR: { label: 'REGULAR HOURS', color: 'var(--color-green)' },
+  PRE_MARKET: { label: 'PRE-MARKET', color: 'var(--color-paper)' },
+  AFTER_HOURS: { label: 'AFTER HOURS', color: 'var(--color-cyan)' },
+  CLOSED: { label: 'MARKET CLOSED', color: 'var(--text-muted)' },
+};
 
 const BROKER_BADGE: Record<
   string,
@@ -44,7 +58,7 @@ export const TerminalHeader: React.FC<TerminalHeaderProps> = ({
   onSelectSymbol,
   brokerSnapshot,
   onReconnectBroker,
-  marketDataStatus,
+  marketData,
   eodArmed,
   onToggleEodArmed,
 }) => {
@@ -83,6 +97,11 @@ export const TerminalHeader: React.FC<TerminalHeaderProps> = ({
 
   const badge = BROKER_BADGE[brokerSnapshot?.state || 'disconnected'];
   const brokerMessage = brokerSnapshot?.message || 'Broker backend not yet queried.';
+
+  // Fail-safe: the backend only emits the four known phases, but an unknown value must
+  // never take the render path down (it would unmount the whole terminal).
+  const sessionLabel =
+    SESSION_PHASE_LABEL[marketData.sessionPhase ?? 'CLOSED'] ?? SESSION_PHASE_LABEL.CLOSED;
 
   return (
     <header className="terminal-header">
@@ -132,7 +151,9 @@ export const TerminalHeader: React.FC<TerminalHeaderProps> = ({
           <Clock size={12} style={{ color: 'var(--color-cyan)' }} />
           <span>{clock || '--:--:-- EST'}</span>
           <span style={{ color: 'var(--text-muted)' }}>|</span>
-          <span style={{ color: 'var(--color-green)', fontWeight: 700 }}>REGULAR HOURS</span>
+          <span style={{ color: sessionLabel.color, fontWeight: 700 }}>
+            {sessionLabel.label}
+          </span>
         </div>
       </div>
 
@@ -179,9 +200,27 @@ export const TerminalHeader: React.FC<TerminalHeaderProps> = ({
         </div>
 
         {/* Market Data Connection Status */}
-        <div className="status-pill font-mono">
-          <Radio size={12} style={{ color: marketDataStatus.connected ? 'var(--color-green)' : 'var(--color-paper)' }} />
-          <span>{marketDataStatus.name}: {marketDataStatus.connected ? 'STREAMING' : 'STANDBY'}</span>
+        <div
+          className="status-pill font-mono"
+          title={
+            marketData.errorMessage ||
+            marketData.warningMessage ||
+            (marketData.connected ? `Streaming ${marketData.name} live feed.` : `${marketData.name} feed in standby.`)
+          }
+        >
+          <Radio
+            size={12}
+            style={{
+              color: marketData.connected
+                ? 'var(--color-green)'
+                : marketData.errorMessage
+                  ? 'var(--color-red)'
+                  : 'var(--color-paper)',
+            }}
+          />
+          <span>
+            {marketData.name}: {marketData.connected ? 'STREAMING' : marketData.errorMessage ? 'ERROR' : 'STANDBY'}
+          </span>
         </div>
 
         {/* Warning Icon reminder */}

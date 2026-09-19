@@ -59,4 +59,6 @@ export interface MarketDataProviderStatus {
   symbolsSubscribed: string[];
   lastHeartbeat?: string;
   errorMessage?: string;
+  /** US-equities session phase (Eastern time) reported by the data backend. */
+  sessionPhase?: 'CLOSED' | 'PRE_MARKET' | 'REGULAR' | 'AFTER_HOURS';
 }

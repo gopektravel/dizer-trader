@@ -35,7 +35,7 @@ The system strictly decouples the UI, execution broker, market data provider, ri
 │                           ADAPTER LAYER                                │
 │                                                                        │
 │  BrokerAdapter                     MarketDataProvider                  │
-│  ├─ TradeZeroBrokerAdapter (read)   ├─ AlpacaMarketDataProvider (stub)  │
+│  ├─ TradeZeroBrokerAdapter (read)   ├─ AlpacaMarketDataProvider (backend)  │
 │  └─ Future: CenterPoint, Alpaca    └─ Future: Consolidator / Level 2   │
 └────────────────────────────────────────────────────────────────────────┘
 ```
@@ -91,6 +91,30 @@ The `ExecutionEngine` and `OrderManagementEngine` process asynchronous `Executio
 
 ---
 
+## Alpaca Market Data Integration Status
+
+> **IMPORTANT**: The Alpaca market data implementation is IMPLEMENTED AND LOCALLY VALIDATED
+> (compiles, unit-tested, backend-only credentials), but **has NOT yet been tested against a
+> real Alpaca account.** Add `ALPACA_API_KEY` / `ALPACA_SECRET_KEY` to your local `.env` to go live.
+
+- **Market data only** — the Alpaca integration never places, cancels, or modifies orders.
+  Execution remains TradeZero's job (read-only this milestone).
+- **Backend-only credentials**: the Rust backend (`src-tauri/src/alpaca`) reads
+  `ALPACA_API_KEY` / `ALPACA_SECRET_KEY` / `ALPACA_FEED` (default `iex`) from `.env`.
+  They never reach the frontend bundle.
+- Scope of this milestone:
+  - WebSocket streaming (v2/iex): Level 1 quotes, last trade prints, 1-minute bars.
+  - 5-minute bars derived deterministically from the same 1-minute stream.
+  - REST bootstrap + day snapshot (`dailyBar` / `prevDailyBar`) for day stats.
+- Free (Basic) plan caveats surfaced honestly in the UI: IEX-only real-time, ~30 subscribed
+  tickers, and historical REST capped at the latest ~15 minutes (charts seed from that window
+  and fill forward from live bars). RVOL is only shown when `VITE_RVOL_BASELINE` is configured;
+  no metric is ever fabricated.
+- **Untested-against-live** catches that remain: real auth handshake, message routing on the
+  production endpoint, per-ticker rate limits, and TradingView-style reconnect behavior latency.
+
+---
+
 ## Project Structure
 
 ```
@@ -101,7 +125,9 @@ Paper Party/
 │   ├── build.rs                     # Tauri build script
 │   └── src/
 │       ├── main.rs                  # Windows desktop executable entry point
-│       └── lib.rs                   # Tauri application setup and plugins
+│       ├── lib.rs                   # Tauri application setup and plugins
+│       ├── tradezero/               # TradeZero broker backend (read-only commands)
+│       └── alpaca/                  # Alpaca market data backend (WS stream + REST, no secrets)
 │
 ├── src/                             # Desktop Frontend (React + TypeScript)
 │   ├── types/                       # Shared Trading Domain Models
@@ -126,7 +152,8 @@ Paper Party/
 │   ├── market-data/                 # Independent Market Data Feeds
 │   │   ├── MarketDataProvider.ts    # Generic market data abstraction interface
 │   │   ├── alpaca/
-│   │   │   └── AlpacaMarketDataProvider.ts # Alpaca streaming & historical feed stub
+│   │   │   ├── AlpacaMarketDataProvider.ts # Alpaca backend client (invoke/events, no secrets)
+│   │   │   └── types.ts             # Backend wire mirror (camelCase Rust serde models)
 │   │   └── index.ts
 │   │
 │   ├── engine/                      # Core Trading Engines

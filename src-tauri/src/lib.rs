@@ -4,6 +4,15 @@ mod tradezero;
 
 use tradezero::commands::{TradeZeroState, tz_connect, tz_connection_state, tz_disconnect, tz_get_balance, tz_get_orders, tz_get_positions};
 
+// Alpaca is a MARKET DATA provider only. It never submits, cancels, or modifies orders;
+// credentials are read from the backend environment only.
+mod alpaca;
+
+use alpaca::commands::{
+    AlpacaState, alpaca_connect, alpaca_disconnect, alpaca_get_bars, alpaca_get_snapshot,
+    alpaca_state, alpaca_subscribe, alpaca_unsubscribe,
+};
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // Loads .env from the project root (walks up from the src-tauri working dir). Optional:
@@ -13,13 +22,21 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .manage(TradeZeroState::default())
+        .manage(AlpacaState::default())
         .invoke_handler(tauri::generate_handler![
             tz_connect,
             tz_connection_state,
             tz_get_balance,
             tz_get_positions,
             tz_get_orders,
-            tz_disconnect
+            tz_disconnect,
+            alpaca_connect,
+            alpaca_disconnect,
+            alpaca_state,
+            alpaca_subscribe,
+            alpaca_unsubscribe,
+            alpaca_get_bars,
+            alpaca_get_snapshot,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

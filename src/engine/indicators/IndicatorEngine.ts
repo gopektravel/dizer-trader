@@ -64,11 +64,16 @@ export class IndicatorEngine {
   }
 
   /**
-   * Computes Relative Volume (RVOL) ratio.
-   * Compares today's current volume up to current minute vs. average expected volume.
+   * Computes Relative Volume (RVOL) ratio against a documented baseline average volume.
+   * Returns null when no valid baseline is supplied — we never fabricate a ratio.
    */
-  public static calculateRVOL(currentVolume: number, historicalAverageVolume: number): number {
-    if (historicalAverageVolume <= 0) return 1.0;
+  public static calculateRVOL(
+    currentVolume: number,
+    historicalAverageVolume: number
+  ): number | null {
+    if (historicalAverageVolume <= 0 || !Number.isFinite(historicalAverageVolume)) {
+      return null;
+    }
     const ratio = currentVolume / historicalAverageVolume;
     return Number(ratio.toFixed(2));
   }
@@ -95,13 +100,20 @@ export class IndicatorEngine {
 
   /**
    * Computes composite snapshot metrics for an active ticker.
+   *
+   * @param baselineVolume documented expected full-day volume used for RVOL; pass undefined
+   *   (or <= 0) to keep rvol = null instead of inventing a number.
    */
-  public static aggregateTickerStats(symbol: string, bars: CandleBar[]): ActiveTickerStats {
+  public static aggregateTickerStats(
+    symbol: string,
+    bars: CandleBar[],
+    baselineVolume?: number
+  ): ActiveTickerStats {
     if (bars.length === 0) {
       return {
         symbol: symbol.toUpperCase(),
         vwap: 0,
-        rvol: 1.0,
+        rvol: null,
         atr: 0,
         hod: 0,
         lod: 0,
@@ -115,7 +127,10 @@ export class IndicatorEngine {
     const { hod, lod } = this.calculateHODLOD(bars);
     const atr = this.calculateATR(bars, 14);
     const totalVolume = bars.reduce((sum, b) => sum + b.volume, 0);
-    const rvol = this.calculateRVOL(totalVolume, 5000000); // Baseline benchmark
+    const rvol =
+      baselineVolume && baselineVolume > 0
+        ? this.calculateRVOL(totalVolume, baselineVolume)
+        : null;
 
     return {
       symbol: symbol.toUpperCase(),

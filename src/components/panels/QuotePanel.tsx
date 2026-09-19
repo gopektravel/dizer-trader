@@ -1,8 +1,8 @@
 /**
  * Paper Party — Level 1 Quote Panel
- * 
- * Displays top-of-book market data:
- * - Real-time Bid / Ask prices and sizes
+ *
+ * Displays top-of-book market data from the Alpaca backend:
+ * - Real-time Bid / Ask prices and sizes (normalized to shares)
  * - Spread in dollar cents
  * - Day range visual meter with HOD / LOD boundaries
  * - Prior close, net change, and percentage
@@ -13,11 +13,40 @@ import { Layers } from 'lucide-react';
 import { Level1Quote } from '../../types/marketData';
 
 interface QuotePanelProps {
-  quote: Level1Quote;
-  demoMode?: boolean;
+  quote: Level1Quote | null;
+  live?: boolean;
+  feed?: string;
 }
 
-export const QuotePanel: React.FC<QuotePanelProps> = ({ quote, demoMode = true }) => {
+export const QuotePanel: React.FC<QuotePanelProps> = ({ quote, live = false, feed = 'IEX' }) => {
+  if (!quote) {
+    return (
+      <div className="panel" style={{ height: 'auto', minHeight: '190px' }}>
+        <div className="panel-header">
+          <div className="title font-mono">
+            <Layers size={13} style={{ color: 'var(--color-cyan)' }} />
+            <span>LEVEL 1 QUOTE — …</span>
+          </div>
+          <span className="font-mono" style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
+            {feed} / BBO
+          </span>
+          {!live ? (
+            <span
+              title="Waiting for the first Alpaca quote event"
+              className="status-pill font-mono"
+              style={{ fontSize: '9px', color: 'var(--color-paper)', padding: '1px 6px' }}
+            >
+              STANDBY
+            </span>
+          ) : null}
+        </div>
+        <div className="panel-body" style={{ padding: '8px', color: 'var(--text-muted)' }}>
+          Waiting for Alpaca data… configure ALPACA_API_KEY / ALPACA_SECRET_KEY in .env.
+        </div>
+      </div>
+    );
+  }
+
   const isPositive = quote.changeAmount >= 0;
   const spreadCents = (quote.spread * 100).toFixed(0);
 
@@ -33,17 +62,25 @@ export const QuotePanel: React.FC<QuotePanelProps> = ({ quote, demoMode = true }
           <span>LEVEL 1 QUOTE — {quote.symbol}</span>
         </div>
         <span className="font-mono" style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
-          IEX / BBO
+          {feed} / BBO
         </span>
-        {demoMode ? (
+        {live ? (
           <span
-            title="Placeholder quote — real market data arrives in the market-data milestone"
+            title="Live Level 1 quote streamed by the Alpaca backend"
+            className="status-pill font-mono"
+            style={{ fontSize: '9px', color: 'var(--color-green)', padding: '1px 6px' }}
+          >
+            LIVE
+          </span>
+        ) : (
+          <span
+            title="Waiting for Alpaca connectivity"
             className="status-pill font-mono"
             style={{ fontSize: '9px', color: 'var(--color-paper)', padding: '1px 6px' }}
           >
-            DEMO
+            STANDBY
           </span>
-        ) : null}
+        )}
       </div>
 
       <div className="panel-body" style={{ padding: '8px' }}>
@@ -53,14 +90,14 @@ export const QuotePanel: React.FC<QuotePanelProps> = ({ quote, demoMode = true }
           <div className="quote-box bid">
             <div className="label">BID</div>
             <div className="price font-mono">${quote.bid.toFixed(2)}</div>
-            <div className="size font-mono">{quote.bidSize} × 100 shares</div>
+            <div className="size font-mono">{quote.bidSize.toLocaleString()} shares</div>
           </div>
 
           {/* Ask Box */}
           <div className="quote-box ask">
             <div className="label">ASK</div>
             <div className="price font-mono">${quote.ask.toFixed(2)}</div>
-            <div className="size font-mono">{quote.askSize} × 100 shares</div>
+            <div className="size font-mono">{quote.askSize.toLocaleString()} shares</div>
           </div>
         </div>
 

@@ -7,8 +7,9 @@
  * - Right Sidebar: Order Entry Ticket + Fast Execution + 1R Calculator
  * - Bottom Dock: Positions, Open Orders, Account Balance, and System Logs
  *
- * Milestone 2: Positions/Orders/Account now come from the real TradeZero Paper
- * backend (read-only). Quotes/charts/order entry remain clearly-labeled DEMO shells.
+ * Milestone 2: Positions/Orders/Account come from the real TradeZero Paper backend (read-only).
+ * Milestone 3: Quotes/candles/stats come from the real Alpaca Market Data backend (IEX, free plan);
+ *   the frontend never holds Alpaca or TradeZero credentials.
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -18,27 +19,20 @@ import { QuotePanel } from './panels/QuotePanel';
 import { OrderEntryPanel } from './panels/OrderEntryPanel';
 import { PositionsAndOrdersPanel } from './panels/PositionsAndOrdersPanel';
 import { RiskEngine } from '../engine/risk/RiskEngine';
+import { IndicatorEngine } from '../engine/indicators/IndicatorEngine';
 import { appConfig } from '../config/AppConfig';
-import { Level1Quote } from '../types/marketData';
+import { Level1Quote, CandleBar, MarketDataProviderStatus } from '../types/marketData';
+import { ActiveTickerStats } from '../types/indicators';
 import { AccountBalance, Order, Position } from '../types/trading';
 import { TradeZeroBrokerAdapter } from '../broker/tradezero/TradeZeroBrokerAdapter';
 import { TzConnectionSnapshot } from '../broker/tradezero/types';
+import { AlpacaMarketDataProvider } from '../market-data/alpaca/AlpacaMarketDataProvider';
 
 interface SystemLog {
   timestamp: string;
   category: string;
   message: string;
 }
-
-// Representative ticker statistics for visual preview only (DEMO — not real market data)
-const TICKER_DATA_MAP: Record<string, { price: number; high: number; low: number; vwap: number; rvol: number; atr: number; vol: number }> = {
-  NVDA: { price: 118.75, high: 121.50, low: 116.80, vwap: 118.42, rvol: 2.4, atr: 2.15, vol: 14820000 },
-  TSLA: { price: 242.30, high: 246.80, low: 239.10, vwap: 243.15, rvol: 1.8, atr: 4.60, vol: 8930000 },
-  AAPL: { price: 224.50, high: 226.10, low: 223.80, vwap: 224.85, rvol: 0.9, atr: 1.80, vol: 6420000 },
-  AMD:  { price: 154.20, high: 157.90, low: 152.40, vwap: 155.10, rvol: 3.1, atr: 3.20, vol: 11250000 },
-  SPY:  { price: 562.40, high: 564.10, low: 561.20, vwap: 562.80, rvol: 1.2, atr: 3.10, vol: 24100000 },
-  QQQ:  { price: 478.90, high: 481.50, low: 476.80, vwap: 479.20, rvol: 1.5, atr: 4.80, vol: 18900000 },
-};
 
 const DEMO_ACCOUNT: AccountBalance = {
   accountId: 'DEMO-TZ-PAPER',
@@ -62,6 +56,11 @@ export const Terminal: React.FC = () => {
   const adapterRef = useRef<TradeZeroBrokerAdapter | null>(null);
   if (!adapterRef.current) {
     adapterRef.current = new TradeZeroBrokerAdapter();
+  }
+
+  const dataProviderRef = useRef<AlpacaMarketDataProvider | null>(null);
+  if (!dataProviderRef.current) {
+    dataProviderRef.current = new AlpacaMarketDataProvider();
   }
 
   const [snapshot, setSnapshot] = useState<TzConnectionSnapshot | null>(null);
@@ -92,9 +91,27 @@ export const Terminal: React.FC = () => {
     {
       timestamp: new Date().toLocaleTimeString(),
       category: 'DATA_FEED',
-      message: 'Quotes & charts remain DEMO placeholders until the market-data milestone.',
+      message: 'Alpaca Market Data (IEX) backend credentials are read from .env by the Rust backend only.',
     },
   ]);
+
+  // ---- Market data state (real Alpaca backend) ----
+  const [marketStatus, setMarketStatus] = useState<MarketDataProviderStatus>(
+    () => dataProviderRef.current!.getStatus()
+  );
+  const [quote, setQuote] = useState<Level1Quote | null>(null);
+  const [oneMinuteBars, setOneMinuteBars] = useState<CandleBar[]>([]);
+  const [fiveMinuteBars, setFiveMinuteBars] = useState<CandleBar[]>([]);
+  const [tickerStats, setTickerStats] = useState<ActiveTickerStats | null>(null);
+
+  const activeSymbolRef = useRef(activeSymbol);
+  activeSymbolRef.current = activeSymbol;
+  const quoteRef = useRef<Level1Quote | null>(null);
+  const barsRef = useRef<{ oneMinute: CandleBar[]; fiveMinute: CandleBar[] }>({
+    oneMinute: [],
+    fiveMinute: [],
+  });
+  const seriesBySymbol = useRef<Record<string, { oneMinute: CandleBar[]; fiveMinute: CandleBar[] }>>({});
 
   const [riskEngine] = useState(() => new RiskEngine(appConfig.risk));
 
@@ -136,6 +153,37 @@ export const Terminal: React.FC = () => {
     [appendLog]
   );
 
+  const buildTickerStats = useCallback(
+    (q: Level1Quote | null, oneMinute: CandleBar[]): ActiveTickerStats | null => {
+      if (!oneMinute.length && !q) {
+        return null;
+      }
+      const vwapPoints = IndicatorEngine.calculateVWAP(oneMinute);
+      const vwap = vwapPoints.length > 0 ? vwapPoints[vwapPoints.length - 1].vwap : 0;
+      const hodlod = IndicatorEngine.calculateHODLOD(oneMinute);
+      const baseline = appConfig.indicators.rvolBaseline;
+      return {
+        symbol: activeSymbolRef.current,
+        vwap,
+        rvol: q && q.volumeToday > 0 ? IndicatorEngine.calculateRVOL(q.volumeToday, baseline) : null,
+        atr: IndicatorEngine.calculateATR(oneMinute, 14),
+        hod: q && q.dayHigh > 0 ? q.dayHigh : hodlod.hod,
+        lod: q && q.dayLow > 0 ? q.dayLow : hodlod.lod,
+        totalVolume: q ? q.volumeToday : oneMinute.reduce((sum, b) => sum + b.volume, 0),
+        lastUpdated: Date.now(),
+      };
+    },
+    []
+  );
+
+  const updateUiSeries = useCallback(() => {
+    const { oneMinute, fiveMinute } = barsRef.current;
+    setOneMinuteBars(oneMinute);
+    setFiveMinuteBars(fiveMinute);
+    setTickerStats(buildTickerStats(quoteRef.current, oneMinute));
+  }, [buildTickerStats]);
+
+  // ---- Broker lifecycle (unchanged from Milestone 2) ----
   useEffect(() => {
     const adapter = adapterRef.current!;
     const unsubscribe = adapter.onConnectionChange(() => {
@@ -154,6 +202,90 @@ export const Terminal: React.FC = () => {
     return () => unsubscribe();
   }, [appendLog, refreshBrokerData]);
 
+  // ---- Market data lifecycle (Milestone 3) ----
+  useEffect(() => {
+    const provider = dataProviderRef.current!;
+    let wasConnected = false;
+
+    const unsubStatus = provider.onStatusChange((status) => {
+      setMarketStatus(status);
+      if (status.connected && !wasConnected) {
+        wasConnected = true;
+        appendLog(
+          'DATA_FEED',
+          `Alpaca ${status.dataQuality} stream connected (${status.symbolsSubscribed.length} ticker(s)).`
+        );
+      } else if (!status.connected && wasConnected) {
+        wasConnected = false;
+        appendLog('DATA_FEED', `Alpaca stream disconnected: ${status.errorMessage || 'see backend log'}`);
+      }
+    });
+
+    const unsubQuote = provider.onQuote((q) => {
+      quoteRef.current = q;
+      setQuote(q);
+      setTickerStats(buildTickerStats(q, barsRef.current.oneMinute));
+    });
+
+    const unsubBar = provider.onBar((bar) => {
+      const symbol = bar.symbol;
+      const series = (seriesBySymbol.current[symbol] ??= { oneMinute: [], fiveMinute: [] });
+      const bucket = bar.timeframe === '5m' ? 'fiveMinute' : 'oneMinute';
+      const list = series[bucket];
+      const existingIndex = list.findIndex((b) => b.timestamp === bar.timestamp);
+      if (existingIndex >= 0) {
+        list[existingIndex] = bar;
+      } else {
+        list.push(bar);
+        list.sort((a, b) => a.timestamp - b.timestamp);
+      }
+      series[bucket] = list.slice(-390);
+      if (symbol === activeSymbolRef.current) {
+        barsRef.current = { ...seriesBySymbol.current[symbol] };
+        updateUiSeries();
+      }
+    });
+
+    void provider.connect();
+    return () => {
+      unsubStatus();
+      unsubQuote();
+      unsubBar();
+      void provider.disconnect();
+    };
+  }, [appendLog, buildTickerStats, updateUiSeries]);
+
+  // ---- Per-symbol data load (chart seed + day snapshot) ----
+  useEffect(() => {
+    const provider = dataProviderRef.current!;
+    const symbol = activeSymbol;
+    const cached = seriesBySymbol.current[symbol];
+    if (cached) {
+      barsRef.current = { ...cached };
+      quoteRef.current = null;
+      setOneMinuteBars(cached.oneMinute);
+      setFiveMinuteBars(cached.fiveMinute);
+      setTickerStats(buildTickerStats(null, cached.oneMinute));
+    } else {
+      barsRef.current = { oneMinute: [], fiveMinute: [] };
+      setOneMinuteBars([]);
+      setFiveMinuteBars([]);
+      setTickerStats(null);
+    }
+
+    provider.subscribeQuotes(symbol);
+    void Promise.all([
+      provider.getHistoricalBars(symbol, '1m', 390),
+      provider.getHistoricalBars(symbol, '5m', 120),
+      provider.getSnapshot(symbol),
+    ]).then(([one, five]) => {
+      if (activeSymbolRef.current !== symbol) return;
+      seriesBySymbol.current[symbol] = { oneMinute: one, fiveMinute: five };
+      barsRef.current = { oneMinute: one, fiveMinute: five };
+      updateUiSeries();
+    });
+  }, [activeSymbol, buildTickerStats, updateUiSeries]);
+
   const handleReconnect = useCallback(() => {
     const adapter = adapterRef.current!;
     appendLog('BROKER', 'Reconnecting to TradeZero Paper backend...');
@@ -165,34 +297,12 @@ export const Terminal: React.FC = () => {
   const displayedPositions = demoMode ? [] : positions;
   const displayedOrders = demoMode ? [] : openOrders;
 
-  const currentData = TICKER_DATA_MAP[activeSymbol] || {
-    price: 100.0,
-    high: 102.5,
-    low: 98.2,
-    vwap: 100.4,
-    rvol: 1.0,
-    atr: 2.0,
-    vol: 1000000,
-  };
+  const dataLive =
+    marketStatus.connected && marketStatus.dataQuality === 'REALTIME';
+  const dataProvider = dataProviderRef.current;
+  const dataWarning = dataProvider?.getStreamSnapshot()?.warningMessage ?? undefined;
 
-  const currentQuote: Level1Quote = {
-    symbol: activeSymbol,
-    bid: currentData.price - 0.01,
-    ask: currentData.price + 0.01,
-    bidSize: 15,
-    askSize: 22,
-    last: currentData.price,
-    lastSize: 10,
-    spread: 0.02,
-    volumeToday: currentData.vol,
-    dayHigh: currentData.high,
-    dayLow: currentData.low,
-    dayOpen: currentData.low + 0.8,
-    previousClose: currentData.price - 1.25,
-    changeAmount: 1.25,
-    changePercent: 1.06,
-    timestamp: Date.now(),
-  };
+  const currentPrice = quote?.last ?? 0;
 
   return (
     <div className="terminal-container">
@@ -202,7 +312,14 @@ export const Terminal: React.FC = () => {
         onSelectSymbol={setActiveSymbol}
         brokerSnapshot={snapshot}
         onReconnectBroker={handleReconnect}
-        marketDataStatus={{ connected: false, name: 'ALPACA' }}
+        marketData={{
+          name: 'ALPACA',
+          connected: dataLive,
+          dataQuality: marketStatus.dataQuality,
+          sessionPhase: marketStatus.sessionPhase,
+          errorMessage: marketStatus.errorMessage,
+          warningMessage: dataWarning,
+        }}
         eodArmed={eodArmed}
         onToggleEodArmed={() => setEodArmed(!eodArmed)}
       />
@@ -215,16 +332,11 @@ export const Terminal: React.FC = () => {
           <div className="workspace-top-row">
             <ChartPanel
               symbol={activeSymbol}
-              demoMode={demoMode}
-              stats={{
-                vwap: currentData.vwap,
-                rvol: currentData.rvol,
-                atr: currentData.atr,
-                hod: currentData.high,
-                lod: currentData.low,
-                volume: currentData.vol,
-                lastPrice: currentData.price,
-              }}
+              live={dataLive}
+              feed={marketStatus.sessionPhase ? 'IEX' : 'IEX'}
+              stats={tickerStats}
+              oneMinuteBars={oneMinuteBars}
+              fiveMinuteBars={fiveMinuteBars}
             />
           </div>
 
@@ -241,10 +353,10 @@ export const Terminal: React.FC = () => {
 
         {/* Right Sidebar: Level 1 Quote & Order Entry */}
         <div className="workspace-right-sidebar">
-          <QuotePanel quote={currentQuote} demoMode={demoMode} />
+          <QuotePanel quote={quote} live={dataLive} feed="IEX" />
           <OrderEntryPanel
             symbol={activeSymbol}
-            currentPrice={currentData.price}
+            currentPrice={currentPrice}
             riskEngine={riskEngine}
           />
         </div>

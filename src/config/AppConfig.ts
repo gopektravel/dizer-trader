@@ -20,10 +20,11 @@ export interface AppConfig {
     isPaperEndpoint: boolean;
   };
   alpacaData: {
-    streamUrl: string;
-    baseUrl: string;
-    keyId: string;
-    secretKey: string;
+    /** Alpaca traffic runs in the Rust backend. No secrets ever live in the frontend. */
+    backendManaged: boolean;
+  };
+  indicators: {
+    rvolBaseline: number;
   };
   risk: RiskParameters;
   eodFlatten: EODFlattenConfig;
@@ -59,13 +60,15 @@ export function loadAppConfig(): AppConfig {
       backendManaged: true,
       isPaperEndpoint: true,
     },
-    alpacaData: {
-      streamUrl:
-        import.meta.env.VITE_ALPACA_DATA_STREAM_URL || 'wss://stream.data.alpaca.markets/v2/iex',
-      baseUrl: import.meta.env.VITE_ALPACA_DATA_BASE_URL || 'https://data.alpaca.markets',
-      keyId: import.meta.env.VITE_ALPACA_DATA_API_KEY_ID || '',
-      secretKey: import.meta.env.VITE_ALPACA_DATA_API_SECRET_KEY || '',
-    },
+alpacaData: {
+    // Data credentials are backend-only (Rust reads ALPACA_API_KEY / ALPACA_SECRET_KEY
+    // from .env); nothing Alpaca-related is exposed through Vite/import.meta.env.
+    backendManaged: true,
+  },
+  indicators: {
+    /** Documented expected full-day volume used for RVOL; tune per strategy, never faked. */
+    rvolBaseline: Number(import.meta.env.VITE_RVOL_BASELINE) || 5000000,
+  },
     risk: {
       defaultOneRAmount: Number(import.meta.env.VITE_RISK_DEFAULT_1R_AMOUNT) || 100.0,
       maxDayLoss: Number(import.meta.env.VITE_RISK_MAX_DAY_LOSS) || 500.0,
