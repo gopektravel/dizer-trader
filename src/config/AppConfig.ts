@@ -15,10 +15,8 @@ export interface AppConfig {
     isLiveAllowed: boolean;
   };
   tradezero: {
-    baseUrl: string;
-    apiKey: string;
-    apiSecret: string;
-    accountId: string;
+    /** Authenticated TradeZero traffic runs in the Rust backend. No secrets live in the frontend. */
+    backendManaged: boolean;
     isPaperEndpoint: boolean;
   };
   alpacaData: {
@@ -56,10 +54,9 @@ export function loadAppConfig(): AppConfig {
       isLiveAllowed: enforcedAllowLive,
     },
     tradezero: {
-      baseUrl: import.meta.env.VITE_TRADEZERO_PAPER_BASE_URL || 'https://paper-api.tradezero.co',
-      apiKey: import.meta.env.VITE_TRADEZERO_PAPER_API_KEY || '',
-      apiSecret: import.meta.env.VITE_TRADEZERO_PAPER_API_SECRET || '',
-      accountId: import.meta.env.VITE_TRADEZERO_PAPER_ACCOUNT_ID || '',
+      // Broker credentials are backend-only (Rust reads TZ_API_KEY_ID/TZ_API_SECRET from .env);
+      // nothing TradeZero-related is exposed through Vite/import.meta.env.
+      backendManaged: true,
       isPaperEndpoint: true,
     },
     alpacaData: {

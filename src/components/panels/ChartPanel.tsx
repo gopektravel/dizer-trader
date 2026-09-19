@@ -12,6 +12,7 @@ import { BarChart2, TrendingUp } from 'lucide-react';
 
 interface ChartPanelProps {
   symbol: string;
+  demoMode?: boolean;
   stats: {
     vwap: number;
     rvol: number;
@@ -23,11 +24,20 @@ interface ChartPanelProps {
   };
 }
 
-export const ChartPanel: React.FC<ChartPanelProps> = ({ symbol, stats }) => {
+export const ChartPanel: React.FC<ChartPanelProps> = ({ symbol, stats, demoMode = true }) => {
   return (
     <div className="panel" style={{ flex: 1 }}>
       {/* Top Statistical Indicator Ribbon */}
       <div className="stats-ribbon">
+        {demoMode ? (
+          <span
+            title="Placeholder chart — real market data arrives in the market-data milestone"
+            className="status-pill font-mono"
+            style={{ fontSize: '9px', color: 'var(--color-paper)', padding: '1px 6px' }}
+          >
+            DEMO CHART
+          </span>
+        ) : null}
         <div className="stat-item">
           <span className="stat-label">SYM:</span>
           <span className="stat-value" style={{ color: 'var(--color-cyan)', fontWeight: 800 }}>

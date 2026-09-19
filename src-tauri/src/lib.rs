@@ -1,14 +1,26 @@
-// Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-#[tauri::command]
-fn greet(name: &str) -> String {
-    format!("Hello, {}! You've been greeted from Rust!", name)
-}
+// TradeZero backend connectivity lives here. Read-only milestone: every exposed command
+// performs read-only broker GETs; credentials are read from the backend environment only.
+mod tradezero;
+
+use tradezero::commands::{TradeZeroState, tz_connect, tz_connection_state, tz_disconnect, tz_get_balance, tz_get_orders, tz_get_positions};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Loads .env from the project root (walks up from the src-tauri working dir). Optional:
+    // credentials can instead be injected through the process environment.
+    let _ = dotenvy::dotenv();
+
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![greet])
+        .manage(TradeZeroState::default())
+        .invoke_handler(tauri::generate_handler![
+            tz_connect,
+            tz_connection_state,
+            tz_get_balance,
+            tz_get_positions,
+            tz_get_orders,
+            tz_disconnect
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

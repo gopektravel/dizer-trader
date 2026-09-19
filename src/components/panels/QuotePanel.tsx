@@ -14,9 +14,10 @@ import { Level1Quote } from '../../types/marketData';
 
 interface QuotePanelProps {
   quote: Level1Quote;
+  demoMode?: boolean;
 }
 
-export const QuotePanel: React.FC<QuotePanelProps> = ({ quote }) => {
+export const QuotePanel: React.FC<QuotePanelProps> = ({ quote, demoMode = true }) => {
   const isPositive = quote.changeAmount >= 0;
   const spreadCents = (quote.spread * 100).toFixed(0);
 
@@ -34,6 +35,15 @@ export const QuotePanel: React.FC<QuotePanelProps> = ({ quote }) => {
         <span className="font-mono" style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
           IEX / BBO
         </span>
+        {demoMode ? (
+          <span
+            title="Placeholder quote — real market data arrives in the market-data milestone"
+            className="status-pill font-mono"
+            style={{ fontSize: '9px', color: 'var(--color-paper)', padding: '1px 6px' }}
+          >
+            DEMO
+          </span>
+        ) : null}
       </div>
 
       <div className="panel-body" style={{ padding: '8px' }}>

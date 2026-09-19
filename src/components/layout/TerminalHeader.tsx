@@ -11,13 +11,16 @@ import {
   AlertTriangle,
   Clock,
   Radio,
+  RefreshCw,
   ShieldAlert,
 } from 'lucide-react';
+import { TzConnectionSnapshot } from '../../broker/tradezero/types';
 
 interface TerminalHeaderProps {
   activeSymbol: string;
   onSelectSymbol: (symbol: string) => void;
-  brokerStatus: { connected: boolean; name: string };
+  brokerSnapshot: TzConnectionSnapshot | null;
+  onReconnectBroker: () => void;
   marketDataStatus: { connected: boolean; name: string };
   eodArmed: boolean;
   onToggleEodArmed: () => void;
@@ -25,10 +28,22 @@ interface TerminalHeaderProps {
 
 const QUICK_SYMBOLS = ['NVDA', 'TSLA', 'AAPL', 'AMD', 'SPY', 'QQQ'];
 
+const BROKER_BADGE: Record<
+  string,
+  { label: string; cls: string; dot: string; reconnect: boolean }
+> = {
+  disconnected: { label: 'TZ: DISCONNECTED', cls: 'status-pill font-mono', dot: 'standby', reconnect: true },
+  connecting: { label: 'TZ: CONNECTING…', cls: 'status-pill font-mono', dot: 'standby', reconnect: false },
+  paper_connected: { label: 'TZ: PAPER CONNECTED', cls: 'status-pill font-mono', dot: 'online', reconnect: false },
+  error: { label: 'TZ: ERROR', cls: 'status-pill font-mono', dot: 'standby', reconnect: true },
+  unsafe_account: { label: 'TZ: UNSAFE ACCOUNT', cls: 'status-pill font-mono', dot: 'standby', reconnect: true },
+};
+
 export const TerminalHeader: React.FC<TerminalHeaderProps> = ({
   activeSymbol,
   onSelectSymbol,
-  brokerStatus,
+  brokerSnapshot,
+  onReconnectBroker,
   marketDataStatus,
   eodArmed,
   onToggleEodArmed,
@@ -65,6 +80,9 @@ export const TerminalHeader: React.FC<TerminalHeaderProps> = ({
       onSelectSymbol(inputVal.trim().toUpperCase());
     }
   };
+
+  const badge = BROKER_BADGE[brokerSnapshot?.state || 'disconnected'];
+  const brokerMessage = brokerSnapshot?.message || 'Broker backend not yet queried.';
 
   return (
     <header className="terminal-header">
@@ -137,9 +155,27 @@ export const TerminalHeader: React.FC<TerminalHeaderProps> = ({
         </button>
 
         {/* Broker Connection Status */}
-        <div className="status-pill font-mono">
-          <span className={`status-dot ${brokerStatus.connected ? 'online' : 'standby'}`} />
-          <span>{brokerStatus.name}: {brokerStatus.connected ? 'ONLINE' : 'STANDBY'}</span>
+        <div
+          className={badge.cls}
+          title={brokerMessage}
+          style={{ maxWidth: '260px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+        >
+          <span className={`status-dot ${badge.dot}`} />
+          <span>{badge.label}</span>
+          {brokerSnapshot?.paperVerified && brokerSnapshot.accountId ? (
+            <span style={{ color: 'var(--text-muted)' }}> · {brokerSnapshot.accountId}</span>
+          ) : null}
+          {badge.reconnect ? (
+            <button
+              type="button"
+              onClick={onReconnectBroker}
+              className="adjust-btn"
+              title="Reconnect to TradeZero Paper"
+              style={{ padding: '1px 6px', marginLeft: '6px' }}
+            >
+              <RefreshCw size={11} /> RECONNECT
+            </button>
+          ) : null}
         </div>
 
         {/* Market Data Connection Status */}

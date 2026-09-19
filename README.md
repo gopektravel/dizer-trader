@@ -35,7 +35,7 @@ The system strictly decouples the UI, execution broker, market data provider, ri
 │                           ADAPTER LAYER                                │
 │                                                                        │
 │  BrokerAdapter                     MarketDataProvider                  │
-│  ├─ TradeZeroBrokerAdapter (stub)  ├─ AlpacaMarketDataProvider (stub)  │
+│  ├─ TradeZeroBrokerAdapter (read)   ├─ AlpacaMarketDataProvider (stub)  │
 │  └─ Future: CenterPoint, Alpaca    └─ Future: Consolidator / Level 2   │
 └────────────────────────────────────────────────────────────────────────┘
 ```
@@ -62,6 +62,32 @@ The `ExecutionEngine` and `OrderManagementEngine` process asynchronous `Executio
 - **TradeZero** is treated primarily as the execution and routing broker.
 - **Market Data** is abstracted through `MarketDataProvider`. Alpaca is provided as the initial streaming feed, but the chart engine, VWAP calculations, and order tickets interact solely with the abstraction.
 - A future consolidated professional direct feed or Level 2 depth provider can be plugged in without refactoring the UI or execution logic.
+
+---
+
+## TradeZero Integration Status
+
+> **IMPORTANT**: The TradeZero implementation is IMPLEMENTED AND LOCALLY VALIDATED
+> (compiles, unit-tested, read-only by construction), BUT **has NOT yet been tested
+> against a real TradeZero Paper account.**
+
+- **Real TradeZero authentication is UNTESTED** (and deliberately postponed). Paper Party is
+  developed against Alpaca Paper first to avoid consuming the limited TradeZero Paper testing window.
+- Scope of this milestone (read-only):
+  - `GET /v1/api/accounts` — list + positive Paper verification
+  - `GET /v1/api/account/{id}` — account detail (re-verification)
+  - `GET /v1/api/accounts/{id}/positions`
+  - `GET /v1/api/accounts/{id}/orders`
+  - `GET /v1/api/accounts/{id}/pnl`
+  - Base URL: `https://webapi.tradezero.com` (environment chosen by key pair; the environment
+    is selected by the key pair, and Paper accounts are additionally verified fail-closed by `accountType == "Paper"`).
+- **Read-only**: `submitOrder`, `cancelOrder`, and `modifyOrder` throw `TradeZeroReadOnlyError`.
+  There are no POST/PUT/PATCH/DELETE requests anywhere in `src-tauri`. Only the Rust backend
+  performs authenticated HTTP; credentials never reach the frontend bundle.
+- **Untested-against-live** catches that remain: response deserialization against real Paper
+  payloads, live account selection, latency/rate-limit behavior (429 backoff), and any
+  environment quirks of `webapi.tradezero.com` from the Windows/Tauri host.
+- Do **not** treat this as production-ready or authentication-verified.
 
 ---
 
@@ -92,7 +118,9 @@ Paper Party/
 │   ├── broker/                      # Broker Adapters
 │   │   ├── BrokerAdapter.ts         # Generic broker abstraction interface
 │   │   ├── tradezero/
-│   │   │   └── TradeZeroBrokerAdapter.ts # TradeZero Paper API implementation stub
+│   │   │   ├── TradeZeroBrokerAdapter.ts # Backend-invoking TradeZero client (read-only)
+│   │   │   ├── types.ts             # Backend response mirrors (Rust serde models)
+│   │   │   └── mappers.ts           # Backend → domain mappers + read-only guard
 │   │   └── index.ts
 │   │
 │   ├── market-data/                 # Independent Market Data Feeds
