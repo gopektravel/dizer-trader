@@ -84,6 +84,12 @@ export class MarketDataSubscriptionManager {
 
   private readonly barsBySymbol = new Map<string, Partial<Record<Timeframe, CandleBar[]>>>();
   private readonly tradesBySymbol = new Map<string, MarketDataTrade[]>();
+  /**
+   * Most recent honest full order-book depth per symbol, retained even after a symbol
+   * becomes inactive so a future automation/strategy engine can read L2 for any symbol
+   * it monitored (same retention contract as `tradesBySymbol`/`barsBySymbol`).
+   */
+  private readonly depthBySymbol = new Map<string, Level2Depth>();
   private readonly lastDataAtByCapability = new Map<MarketDataCapability, number>();
 
   constructor(router: MarketDataProviderRegistry) {
@@ -267,6 +273,11 @@ export class MarketDataSubscriptionManager {
     return [...(this.tradesBySymbol.get(symbol) ?? [])];
   }
 
+  /** Latest honest full depth snapshot retained for `symbol`, or null if never observed. */
+  getLatestDepth(symbol: string): Level2Depth | null {
+    return this.depthBySymbol.get(symbol.trim().toUpperCase()) ?? null;
+  }
+
   onQuote(callback: QuoteSubscriptionCallback): () => void {
     this.quoteListeners.add(callback);
     return () => this.quoteListeners.delete(callback);
@@ -298,6 +309,7 @@ export class MarketDataSubscriptionManager {
     void this.deactivateSymbol();
     this.barsBySymbol.clear();
     this.tradesBySymbol.clear();
+    this.depthBySymbol.clear();
     this.lastDataAtByCapability.clear();
     this.quoteListeners.clear();
     this.barListeners.clear();
@@ -428,6 +440,9 @@ export class MarketDataSubscriptionManager {
   }
 
   private handleDepth(depth: Level2Depth): void {
+    // Buffered per symbol (multi-ticker friendly) BEFORE the active-symbol guard so
+    // non-React consumers can always read the last honest book for any symbol.
+    this.depthBySymbol.set(depth.symbol.trim().toUpperCase(), depth);
     if (!this.active || depth.symbol !== this.active.symbol) return;
     this.lastDataAtByCapability.set('depth', Date.now());
     this.depthListeners.forEach((listener) => listener(depth));

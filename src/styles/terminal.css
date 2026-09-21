@@ -702,3 +702,318 @@ html, body, #root {
 .negative {
   color: var(--color-red);
 }
+
+/* ==========================================================================
+   M5 — Trading Workshop (L1 tape + 3 charts + T&S + L2 DOM)
+   ========================================================================== */
+
+.ws-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  gap: 2px;
+  padding: 2px;
+  background-color: var(--border-dim);
+  overflow: hidden;
+}
+
+/* Level 1 Quote Tape (full width) */
+.l1-tape {
+  flex: none;
+  min-height: 44px;
+  height: auto;
+}
+
+.l1-tape-inner {
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+  padding: 5px 10px;
+  background-color: var(--bg-panel);
+  border-bottom: 1px solid var(--border-dim);
+}
+
+.l1-symbol {
+  display: flex;
+  align-items: center;
+  font-size: 16px;
+  font-weight: 800;
+  color: #ffffff;
+  min-width: 64px;
+  letter-spacing: 0.02em;
+}
+
+.l1-cell {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 58px;
+}
+
+.l1-label {
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.l1-value {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.15;
+}
+
+.l1-last .l1-last-value {
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.l1-bid .l1-value { color: var(--color-green); }
+.l1-ask .l1-value { color: var(--color-red); }
+.l1-size {
+  color: var(--text-muted);
+  font-size: 9px;
+  font-weight: 500;
+}
+
+.l1-pill {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+
+/* Workspace center: chart grid + T&S */
+.ws-center {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  gap: 2px;
+}
+
+.ws-chart-row {
+  display: flex;
+  flex: 3;
+  min-height: 0;
+  gap: 2px;
+}
+
+/* Right sidebar: L2 DOM + reserved strip */
+.ws-sidebar {
+  display: flex;
+  flex-direction: column;
+  width: 300px;
+  min-width: 280px;
+  max-width: 340px;
+  gap: 2px;
+}
+
+.ws-sidebar-strip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 84px;
+  background-color: var(--bg-subpanel);
+  border: 1px dashed var(--border-mid);
+  border-radius: 2px;
+  padding: 8px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.ws-strip-label {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.ws-strip-note {
+  font-family: var(--font-mono);
+  font-size: 8px;
+  color: var(--color-paper);
+  letter-spacing: 0.05em;
+}
+
+/* Capability supply pill (LIVE / DELAYED / STALE / UNAVAILABLE / WAITING / LOADING) */
+.capability-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: 2px;
+  border: 1px solid;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.capability-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+
+/* Chart panes (M5) */
+.chart-pane {
+  min-width: 0;
+}
+
+.chart-header-ws {
+  height: 24px;
+  min-height: 24px;
+}
+
+/* Time & Sales */
+.tns-panel {
+  flex: none;
+  min-height: 150px;
+  max-height: 190px;
+}
+
+.tns-body {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background-color: var(--bg-panel);
+}
+
+.tns-table {
+  border-spacing: 0;
+}
+
+.tns-table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  font-size: 9px;
+  padding: 3px 8px;
+}
+
+.tns-table td {
+  padding: 2px 8px;
+  font-size: 10px;
+}
+
+.tns-row td {
+  border-bottom: 1px solid rgba(30, 34, 48, 0.6);
+}
+
+.tns-row:hover td {
+  background-color: var(--bg-hover);
+}
+
+.tns-right {
+  text-align: right;
+}
+
+.tns-time {
+  color: var(--text-muted);
+}
+
+.tns-price {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.tns-size {
+  color: var(--text-secondary);
+}
+
+.tns-ex {
+  color: var(--text-muted);
+}
+
+/* Level 2 DOM */
+.l2-panel {
+  flex: 1;
+  min-height: 0;
+}
+
+.l2-body {
+  flex: 1;
+  overflow-y: auto;
+  background-color: var(--bg-panel);
+}
+
+.l2-book {
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-mono);
+}
+
+.l2-cols {
+  display: grid;
+  grid-template-columns: 1fr 70px 42px;
+  gap: 4px;
+  padding: 3px 8px;
+  background: var(--bg-subpanel);
+  color: var(--text-muted);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  position: sticky;
+  top: 0;
+}
+
+.l2-cols-right {
+  text-align: right;
+}
+
+.l2-row {
+  display: grid;
+  grid-template-columns: 1fr 70px 42px;
+  gap: 4px;
+  padding: 2px 8px;
+  font-size: 10px;
+  border-bottom: 1px solid rgba(30, 34, 48, 0.5);
+}
+
+.l2-row.ask .l2-price {
+  color: var(--color-red-hover);
+}
+
+.l2-row.bid .l2-price {
+  color: var(--color-green-hover);
+}
+
+.l2-row.best {
+  outline: 1px solid rgba(56, 189, 248, 0.35);
+  background-color: var(--bg-active);
+}
+
+.l2-size {
+  text-align: right;
+  color: var(--text-secondary);
+}
+
+.l2-orders {
+  text-align: right;
+  color: var(--text-muted);
+}
+
+.l2-mid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 8px;
+  background-color: var(--bg-input);
+  border-top: 1px solid var(--border-dim);
+  border-bottom: 1px solid var(--border-dim);
+  font-size: 11px;
+}
+
+.l2-mid-price {
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.l2-mid-spread {
+  color: var(--text-muted);
+  font-size: 9px;
+}

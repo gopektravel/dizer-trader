@@ -15,20 +15,15 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { TzConnectionSnapshot } from '../../broker/tradezero/types';
+import { CompositeMarketDataStatus } from '../../types/marketData';
 
 interface TerminalHeaderProps {
   activeSymbol: string;
   onSelectSymbol: (symbol: string) => void;
   brokerSnapshot: TzConnectionSnapshot | null;
   onReconnectBroker: () => void;
-  marketData: {
-    name: string;
-    connected: boolean;
-    dataQuality: 'REALTIME' | 'DELAYED' | 'DISCONNECTED';
-    sessionPhase?: 'CLOSED' | 'PRE_MARKET' | 'REGULAR' | 'AFTER_HOURS';
-    errorMessage?: string;
-    warningMessage?: string;
-  };
+  /** Composite view over ALL registered data providers (never collapsed into one). */
+  composite: CompositeMarketDataStatus | null;
   eodArmed: boolean;
   onToggleEodArmed: () => void;
 }
@@ -58,7 +53,7 @@ export const TerminalHeader: React.FC<TerminalHeaderProps> = ({
   onSelectSymbol,
   brokerSnapshot,
   onReconnectBroker,
-  marketData,
+  composite,
   eodArmed,
   onToggleEodArmed,
 }) => {
@@ -98,10 +93,33 @@ export const TerminalHeader: React.FC<TerminalHeaderProps> = ({
   const badge = BROKER_BADGE[brokerSnapshot?.state || 'disconnected'];
   const brokerMessage = brokerSnapshot?.message || 'Broker backend not yet queried.';
 
-  // Fail-safe: the backend only emits the four known phases, but an unknown value must
-  // never take the render path down (it would unmount the whole terminal).
+  // Composite feed state (M5): resolve the best connected feed + its own session phase.
+  const bestDataQuality = composite?.bestDataQuality ?? 'UNAVAILABLE';
+  const activeProvider = composite?.activeProvider ?? null;
+  const connectedProvider =
+    composite?.providers.find((p) => p.connected) ?? null;
+  const firstProviderWithPhase = composite?.providers.find((p) => p.sessionPhase);
+  const sessionPhase = firstProviderWithPhase?.sessionPhase ?? 'CLOSED';
+  const dataErrorMessage =
+    connectedProvider?.errorMessage ??
+    composite?.providers.find((p) => p.errorMessage)?.errorMessage;
+
+  // Fail-safe: an unknown sessionPhase must never take the render path down.
   const sessionLabel =
-    SESSION_PHASE_LABEL[marketData.sessionPhase ?? 'CLOSED'] ?? SESSION_PHASE_LABEL.CLOSED;
+    SESSION_PHASE_LABEL[sessionPhase] ?? SESSION_PHASE_LABEL.CLOSED;
+
+  const dataColor =
+    bestDataQuality === 'REALTIME'
+      ? 'var(--color-green)'
+      : bestDataQuality === 'DELAYED'
+        ? '#f59e0b'
+        : 'var(--color-red)';
+  const dataLabel =
+    bestDataQuality === 'REALTIME'
+      ? 'STREAMING'
+      : bestDataQuality === 'DELAYED'
+        ? 'DELAYED'
+        : 'OFFLINE';
 
   return (
     <header className="terminal-header">
@@ -199,27 +217,24 @@ export const TerminalHeader: React.FC<TerminalHeaderProps> = ({
           ) : null}
         </div>
 
-        {/* Market Data Connection Status */}
+        {/* Market Data Connection Status (composite, multi-provider) */}
         <div
           className="status-pill font-mono"
           title={
-            marketData.errorMessage ||
-            marketData.warningMessage ||
-            (marketData.connected ? `Streaming ${marketData.name} live feed.` : `${marketData.name} feed in standby.`)
+            dataErrorMessage ||
+            (activeProvider
+              ? `Composite feed: ${activeProvider} (${bestDataQuality}).`
+              : 'No data provider is connected.')
           }
         >
           <Radio
             size={12}
             style={{
-              color: marketData.connected
-                ? 'var(--color-green)'
-                : marketData.errorMessage
-                  ? 'var(--color-red)'
-                  : 'var(--color-paper)',
+              color: dataColor,
             }}
           />
           <span>
-            {marketData.name}: {marketData.connected ? 'STREAMING' : marketData.errorMessage ? 'ERROR' : 'STANDBY'}
+            DATA: {activeProvider ?? 'NONE'} — {dataLabel}
           </span>
         </div>
 
