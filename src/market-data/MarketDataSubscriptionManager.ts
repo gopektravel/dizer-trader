@@ -1,13 +1,36 @@
 /**
- * Paper Party - Capability-Routed Market Data Subscription Manager (M4C)
+ * Paper Party - Capability-Routed Multi-Symbol Market Data Subscription Manager (M4C/M6)
  *
- * Owning the ACTIVE-SYMBOL lifecycle and routing every live capability through
- * the registry's capability router - never by vendor name. Honesty rules:
+ * Owns the MULTI-TICKER subscription lifecycle and routes every live capability through
+ * the registry's capability router - never by vendor name. Honesty rules (unchanged):
  *  - Depth is only ever supplied by a provider that DECLARED `depth` (Moomoo).
  *  - Trades only by a provider that DECLARED `trades` (Moomoo or Alpaca).
- *  - When no connected provider can honestly supply a capability, that capability
- *    is reported UNAVAILABLE. Nothing is ever synthesized to invent a gap.
+ *  - When no connected provider can honestly supply a capability, that capability is
+ *    reported UNAVAILABLE. Nothing is ever synthesized to invent a gap.
  *  - This layer has no UI, no vendor-specific knowledge, no market emulation.
+ *
+ * M6 model — SELECTED vs MONITORED are decoupled:
+ *  - `selectSymbol(symbol)`: PURE DISPLAY retarget (charts/L1/T&S/L2). It never starts
+ *    or stops background subscriptions, so changing the displayed ticker cannot disturb
+ *    the monitoring of other symbols.
+ *  - `watchSymbol(symbol)` / `unwatchSymbol(symbol)`: maintain/stop BACKGROUND market
+ *    data for a symbol (quotes, bars, T&S, depth) independently of what is displayed.
+ *  - `synchronizeWatchedSymbols(symbols)`: diff-reconcile the watched set (no duplicate
+ *    subscriptions, no unnecessary unsubscribe/resubscribe cycles on reconcile).
+ *  - Per-symbol idempotent subscription bookkeeping (`subscriptions` + `liveSubs`) so a
+ *    provider method is never invoked twice for the same (symbol, method) while open.
+ *  - Normalized buffers (bars, trades, depth, quotes, daily) are retained PER SYMBOL for
+ *    every watched ticker, so the future automation/strategy engine can read T&S/L2
+ *    outside the UI for all monitored symbols. Buffers are cleared when a symbol is
+ *    unwatched so stale data is never re-presented as fresh.
+ *
+ * Reuse/robustness:
+ *  - Provider listener binding is once-per-provider; on a provider reconnect the manager
+ *    re-opens every (symbol, capability) that routed to that provider.
+ *  - Subscribes only the capabilities genuinely needed (quotes, streaming 1m bars,
+ *    trades, Moomoo depth). No capability is subscribed merely because it exists.
+ *    10-minute bars are DERIVED from real 1m bars (never a separate subscription);
+ *    there is no 5-minute chart/requirement, so no 5m stream is opened.
  */
 
 import type { CapabilityRouter, MarketDataProvider } from './MarketDataProvider';
@@ -36,13 +59,17 @@ export type SupplySubscriptionCallback = (supply: CapabilitySupply[]) => void;
 const TRADE_PRINT_CAP = 400;
 const BAR_SERIES_CAP: Partial<Record<Timeframe, number>> = {
   '1m': 400,
+  // Defensive bound only: a provider may still tag some streamed bars '5m' (e.g.
+  // Alpaca derives 5m from the 1m tape). It is NOT subscribed for and needs no cap
+  // of its own beyond memory hygiene.
   '5m': 100,
   '1h': 30,
   D: 12,
 };
+const SEED_1M_LIMIT = 400;
 
 /**
- * Live capabilities owned by the manager while a symbol is active. `historicalBars`
+ * Live capabilities owned by the manager for each watched symbol. `historicalBars`
  * is a REST/bootstrap backfill (never a live subscription), so it is routed on
  * demand below but never tracked in the live supply table.
  */
@@ -61,17 +88,31 @@ const STALE_AFTER_MS: Partial<Record<MarketDataCapability, number>> = {
   depth: 30_000,
 };
 
-interface ActiveSymbolState {
-  symbol: string;
-  /** Per-capability suppliers resolved when the symbol became active. */
-  resolved: Map<MarketDataCapability, MarketDataProvider | null>;
-  /** Current composite status (honest: provider-declared + connected). */
-  status: MarketDataProviderStatus;
+/** Provider method keys actually opened per (symbol, provider) — drives dedupe. */
+type LiveMethodKey = 'quote-tape' | 'bars:1m' | 'depth';
+
+function capabilityKeys(capability: MarketDataCapability): LiveMethodKey[] {
+  switch (capability) {
+    case 'quotes':
+      return ['quote-tape'];
+    case 'streamingBars':
+      // DAILY = day-context snapshot; 10M = derived from 1m; 1M = streamed. The
+      // required timeframe set is {D, 10m, 1m} — only the 1m stream is subscribed.
+      return ['bars:1m'];
+    case 'trades':
+      // Trade prints ride the SAME provider Level 1 tape as `quotes`; sharing the key
+      // means quotes+trades together open exactly one tape.
+      return ['quote-tape'];
+    case 'depth':
+      return ['depth'];
+    case 'historicalBars':
+      // REST/bootstrap backfill only — never a live subscription.
+      return [];
+  }
 }
 
 export class MarketDataSubscriptionManager {
   private readonly router: MarketDataProviderRegistry;
-  private active: ActiveSymbolState | null = null;
 
   private readonly quoteListeners = new Set<QuoteSubscriptionCallback>();
   private readonly barListeners = new Set<BarSubscriptionCallback>();
@@ -79,96 +120,193 @@ export class MarketDataSubscriptionManager {
   private readonly depthListeners = new Set<DepthSubscriptionCallback>();
   private readonly supplyListeners = new Set<SupplySubscriptionCallback>();
 
-  /** Provider → its registered unsubscribers, so symbol switches never leak listeners. */
+  /** Provider → its registered unsubscribers, so lifecycle changes never leak listeners. */
   private readonly unsubsByProvider = new Map<MarketDataProvider, Array<() => void>>();
 
+  /** Purely visible symbol (display target). Selection never starts/stops subscriptions. */
+  private selectedSymbol: string | null = null;
+
+  /** Symbols whose background data is maintained. */
+  private readonly watchedSymbols = new Set<string>();
+
+  /** symbol → capability → provider that OWNS the resolved subscription. */
+  private readonly subscriptions = new Map<string, Map<MarketDataCapability, MarketDataProvider | null>>();
+
+  /** symbol → provider → open method keys (idempotent sub/unsub bookkeeping). */
+  private readonly liveSubs = new Map<string, Map<MarketDataProvider, Set<LiveMethodKey>>>();
+
+  // Per-symbol normalized buffers (multi-ticker, accessible outside React).
   private readonly barsBySymbol = new Map<string, Partial<Record<Timeframe, CandleBar[]>>>();
   private readonly tradesBySymbol = new Map<string, MarketDataTrade[]>();
-  /**
-   * Most recent honest full order-book depth per symbol, retained even after a symbol
-   * becomes inactive so a future automation/strategy engine can read L2 for any symbol
-   * it monitored (same retention contract as `tradesBySymbol`/`barsBySymbol`).
-   */
   private readonly depthBySymbol = new Map<string, Level2Depth>();
-  private readonly lastDataAtByCapability = new Map<MarketDataCapability, number>();
+  private readonly quoteBySymbol = new Map<string, Level1Quote>();
+  private readonly dailyBySymbol = new Map<string, CandleBar[]>();
+  private readonly lastDataAtBySymbol = new Map<string, Map<MarketDataCapability, number>>();
 
   constructor(router: MarketDataProviderRegistry) {
     this.router = router;
   }
 
+  // ---------------------------------------------------------------------------
+  // Symbol lifecycle (M6: select vs watch are decoupled)
+  // ---------------------------------------------------------------------------
+
   /**
-   * Makes `symbol` the active symbol: unsubscribes the previous symbol, resolves each
-   * live capability through the registry's capability router, and subscribes on the
-   * honest supplier only. A capability no connected provider can deliver is reported
-   * UNAVAILABLE - never substituted, never synthesized.
+   * Retargets the DISPLAY to `symbol` (charts/L1/T&S/L2 fan-out). Does NOT subscribe or
+   * unsubscribe anything — other watched tickers keep running untouched. If the symbol
+   * was never watchSymbol'ed, its panels honestly show UNAVAILABLE/NO DATA.
    */
-  async activateSymbol(symbol: string): Promise<void> {
+  selectSymbol(symbol: string): void {
     const sym = symbol.trim().toUpperCase();
-    if (!sym) return;
-    if (this.active?.symbol === sym) return;
-
-    await this.deactivateSymbol();
-
-    const state: ActiveSymbolState = {
-      symbol: sym,
-      resolved: new Map(),
-      status: this.composeSymbolStatus({ symbol: sym, resolved: new Map() }),
-    };
-    this.active = state;
-
-    for (const capability of LIVE_CAPABILITIES) {
-      const supplier = this.router.getPreferredProvider(capability);
-      state.resolved.set(capability, supplier);
-      if (!supplier) continue;
-      this.bindProvider(supplier);
-      // Mark the subscription instant so a healthy silent supplier is NOT immediately
-      // reported stale; the staleness window then applies only to silent feeds.
-      this.lastDataAtByCapability.set(capability, Date.now());
-      this.subscribeCapability(supplier, capability, sym);
-    }
-
-    this.refreshSymbolStatus();
+    this.selectedSymbol = sym || null;
     this.emitSupply();
   }
 
-  /** Unsubscribes the active symbol and unbinds every provider listener. */
-  async deactivateSymbol(): Promise<void> {
-    const state = this.active;
-    this.active = null;
-    if (!state) return;
+  /** Displays `symbol` AND ensures it is watched (legacy M5 alias of the two). */
+  async activateSymbol(symbol: string): Promise<void> {
+    const switched = this.selectedSymbol !== this.normalize(symbol);
+    this.selectSymbol(symbol);
+    await this.watchSymbol(symbol);
+    if (switched && this.selectedSymbol !== null) this.emitSupply();
+  }
 
+  getSelectedSymbol(): string | null {
+    return this.selectedSymbol;
+  }
+
+  getActiveSymbol(): string | null {
+    return this.selectedSymbol;
+  }
+
+  /**
+   * Ensures `symbol` is watched (background data maintained). IDEMPOTENT: watching an
+   * already-watched symbol is a no-op, guaranteeing no duplicate subscriptions.
+   */
+  async watchSymbol(symbol: string): Promise<void> {
+    const sym = this.normalize(symbol);
+    if (!sym || this.watchedSymbols.has(sym)) return;
+    this.watchedSymbols.add(sym);
+
+    const caps = new Map<MarketDataCapability, MarketDataProvider | null>();
+    this.subscriptions.set(sym, caps);
     for (const capability of LIVE_CAPABILITIES) {
-      const supplier = state.resolved.get(capability);
-      if (supplier) this.unsubscribeCapability(supplier, capability, state.symbol);
+      const supplier = this.router.getPreferredProvider(capability);
+      caps.set(capability, supplier);
+      if (supplier) {
+        this.bindProvider(supplier);
+        this.touchLastData(sym, capability);
+        this.applyLiveCapability(supplier, capability, sym);
+      }
+    }
+    this.emitSupply();
+    await this.seedSymbol(sym);
+  }
+
+  /** Stops background data maintenance for `symbol`; frees its subscriptions + buffers. */
+  async unwatchSymbol(symbol: string): Promise<void> {
+    const sym = this.normalize(symbol);
+    if (!this.watchedSymbols.delete(sym)) return;
+    const caps = this.subscriptions.get(sym);
+    if (caps) {
+      for (const [capability, supplier] of caps) {
+        if (supplier) this.releaseLiveCapability(supplier, capability, sym);
+      }
+    }
+    this.subscriptions.delete(sym);
+    this.lastDataAtBySymbol.delete(sym);
+    this.barsBySymbol.delete(sym);
+    this.tradesBySymbol.delete(sym);
+    this.depthBySymbol.delete(sym);
+    this.quoteBySymbol.delete(sym);
+    this.dailyBySymbol.delete(sym);
+    this.emitSupply();
+  }
+
+  /**
+   * Diff-reconciles the watched set to `symbols`. Watches newly-added symbols, unwatches
+   * removed ones; symbols already watched are left completely untouched (no churn).
+   */
+  synchronizeWatchedSymbols(symbols: readonly string[]): void {
+    const target = new Set<string>();
+    for (const raw of symbols) {
+      const sym = this.normalize(raw);
+      if (sym) target.add(sym);
+    }
+    for (const sym of Array.from(this.watchedSymbols)) {
+      if (!target.has(sym)) void this.unwatchSymbol(sym);
+    }
+    for (const sym of target) {
+      if (!this.watchedSymbols.has(sym)) void this.watchSymbol(sym);
+    }
+  }
+
+  getWatchedSymbols(): string[] {
+    return Array.from(this.watchedSymbols);
+  }
+
+  /** Legacy deactivate: unwatches everything and unbinds all provider listeners. */
+  async deactivateSymbol(): Promise<void> {
+    const symbols = Array.from(this.watchedSymbols);
+    for (const sym of symbols) {
+      await this.unwatchSymbol(sym);
     }
     for (const provider of Array.from(this.unsubsByProvider.keys())) {
       this.unbindProvider(provider);
     }
-    this.lastDataAtByCapability.clear();
-    this.emitSupply();
   }
 
-  getActiveSymbol(): string | null {
-    return this.active?.symbol ?? null;
-  }
-
-  /** Composite status for the active symbol (lead quality supplier; never synthesized). */
-  getActiveStatus(): MarketDataProviderStatus | null {
-    const state = this.active;
-    return state ? { ...state.status, symbolsSubscribed: [...state.status.symbolsSubscribed] } : null;
-  }
+  // ---------------------------------------------------------------------------
+  // Status / coverage
+  // ---------------------------------------------------------------------------
 
   /** Composite status across every registered provider (delegated to the registry). */
   getCompositeStatus(): CompositeMarketDataStatus {
     return this.router.getCompositeStatus();
   }
 
-  /**
-   * Honest live coverage for the active symbol: which capability has a resolved
-   * supplier right now. `historicalBars` is reported from the router's declaration
-   * table (REST bootstrap, never a live subscription).
-   */
-  getCapabilityCoverage(): MarketDataCapabilities {
+  /** Lead-supplier status for the displayed symbol, or null when none is selected. */
+  getActiveStatus(): MarketDataProviderStatus | null {
+    const sym = this.selectedSymbol;
+    if (!sym) return null;
+    const caps = this.subscriptions.get(sym);
+    if (!caps) return null;
+    const suppliers = Array.from(caps.values()).filter(
+      (p): p is MarketDataProvider => p !== null
+    );
+    const connected = suppliers.filter((p) => p.getStatus().connected);
+    const lead = [...connected].sort(
+      (a, b) =>
+        qualityRank(b.getStatus().dataQuality) - qualityRank(a.getStatus().dataQuality)
+    )[0];
+    if (!lead) {
+      return {
+        connected: false,
+        providerName: 'NONE',
+        dataQuality: 'UNAVAILABLE',
+        symbolsSubscribed: [sym],
+        errorMessage: 'No connected provider can honestly supply the displayed symbol.',
+      };
+    }
+    const leadStatus = lead.getStatus();
+    return {
+      connected: true,
+      providerName: lead.name,
+      dataQuality:
+        leadStatus.dataQuality === 'DISCONNECTED' || leadStatus.dataQuality === 'UNAVAILABLE'
+          ? 'UNAVAILABLE'
+          : leadStatus.dataQuality,
+      latencyMs: leadStatus.latencyMs,
+      symbolsSubscribed: [sym],
+      lastHeartbeat: leadStatus.lastHeartbeat,
+      errorMessage: leadStatus.errorMessage,
+      sessionPhase: leadStatus.sessionPhase,
+      role: leadStatus.role,
+      depthCapable: leadStatus.depthCapable,
+    };
+  }
+
+  /** Honest live coverage for `symbol` (defaults to the displayed symbol). */
+  getCapabilityCoverage(symbol?: string): MarketDataCapabilities {
     const coverage: MarketDataCapabilities = {
       quotes: false,
       historicalBars: false,
@@ -176,27 +314,30 @@ export class MarketDataSubscriptionManager {
       trades: false,
       depth: false,
     };
-    const state = this.active;
-    if (!state) return coverage;
-    for (const [capability, supplier] of state.resolved) {
-      if (supplier) coverage[capability] = true;
+    const sym = symbol ?? this.selectedSymbol;
+    if (!sym) return coverage;
+    const caps = this.subscriptions.get(sym);
+    if (caps) {
+      for (const [capability, supplier] of caps) {
+        if (supplier) coverage[capability] = true;
+      }
     }
     coverage.historicalBars = this.router.getPreferredProvider('historicalBars') !== null;
     return coverage;
   }
 
   /**
-   * Honest per-capability supply for the active symbol. `supplier` is only ever a
-   * connected provider that declared the capability and holds the subscription.
-   * Null supplier / disconnected supplier ⇒ quality UNAVAILABLE, never a fake feed.
+   * Honest per-capability supply for `symbol` (defaults to the displayed symbol).
+   * `supplier` is only ever a provider that declared the capability and holds the
+   * subscription. Null/disconnected ⇒ quality UNAVAILABLE, never a fake feed.
    */
-  getSupplyStatus(): CapabilitySupply[] {
-    const state = this.active;
-    if (!state) return [];
-
+  getSupplyStatus(symbol?: string): CapabilitySupply[] {
+    const sym = symbol ?? this.selectedSymbol;
+    if (!sym) return [];
+    const caps = this.subscriptions.get(sym);
     const now = Date.now();
     return LIVE_CAPABILITIES.map((capability) => {
-      const supplier = state.resolved.get(capability) ?? null;
+      const supplier = caps?.get(capability) ?? null;
       if (!supplier) {
         return {
           capability,
@@ -204,11 +345,11 @@ export class MarketDataSubscriptionManager {
           connected: false,
           quality: 'UNAVAILABLE' as const,
           stale: false,
-          note: `No connected provider declares '${capability}'.`,
+          note: `'${sym}' is not watched, or no connected provider declares '${capability}'.`,
         };
       }
       const status = supplier.getStatus();
-      const lastData = this.lastDataAtByCapability.get(capability);
+      const lastData = this.lastDataAtBySymbol.get(sym)?.get(capability);
       const staleAfter = STALE_AFTER_MS[capability];
       const stale =
         status.connected &&
@@ -235,10 +376,11 @@ export class MarketDataSubscriptionManager {
     });
   }
 
-  /**
-   * Historical bar backfill routed to the preferred connected provider that declares
-   * `historicalBars`. Returns [] when no honest supplier exists (never fabricated).
-   */
+  // ---------------------------------------------------------------------------
+  // Historical / day-context routing
+  // ---------------------------------------------------------------------------
+
+  /** Historical bar backfill routed to the preferred connected provider. */
   async getHistoricalBars(
     symbol: string,
     timeframe: Timeframe,
@@ -249,34 +391,48 @@ export class MarketDataSubscriptionManager {
     return supplier.getHistoricalBars(symbol, timeframe, limit);
   }
 
-  /**
-   * Day-context (daily/prevDaily) seed for the DAILY series and Level 1 day stats.
-   * Routed through any connected provider that honestly implements `getDaySnapshot`;
-   * null when none can (never fabricated).
-   */
+  /** Day-context (daily/prevDaily) routed through any connected provider that has it. */
   async getDaySnapshot(symbol: string): Promise<DayContextSnapshot | null> {
-    const sym = symbol.trim().toUpperCase();
+    const sym = this.normalize(symbol);
     if (!sym) return null;
     const supplier = this.dayContextRouter();
     if (!supplier?.getDaySnapshot) return null;
     return supplier.getDaySnapshot(sym);
   }
 
-  /** Bounded bar series currently buffered for `symbol` (incoming active feed only). */
+  // ---------------------------------------------------------------------------
+  // Buffered reads (per symbol, multi-ticker friendly, non-React accessible)
+  // ---------------------------------------------------------------------------
+
+  /** Bounded bar series buffered for `symbol` (seed + live stream, later-wins). */
   getBarSeries(symbol: string, timeframe: Timeframe): CandleBar[] {
-    const series = this.barsBySymbol.get(symbol);
+    const series = this.barsBySymbol.get(this.normalize(symbol));
     return series?.[timeframe] ? [...series[timeframe]!] : [];
   }
 
-  /** Bounded trade-print buffer for `symbol`. */
-  getTradePrints(symbol: string): MarketDataTrade[] {
-    return [...(this.tradesBySymbol.get(symbol) ?? [])];
+  /** DAILY series (daily + previous daily from the day snapshot) for `symbol`. */
+  getDailyBars(symbol: string): CandleBar[] {
+    return [...(this.dailyBySymbol.get(this.normalize(symbol)) ?? [])];
   }
 
-  /** Latest honest full depth snapshot retained for `symbol`, or null if never observed. */
-  getLatestDepth(symbol: string): Level2Depth | null {
-    return this.depthBySymbol.get(symbol.trim().toUpperCase()) ?? null;
+  /** Bounded trade-print buffer for `symbol` (future T&S strategy input). */
+  getTradePrints(symbol: string): MarketDataTrade[] {
+    return [...(this.tradesBySymbol.get(this.normalize(symbol)) ?? [])];
   }
+
+  /** Latest honest full depth snapshot retained for `symbol`, or null. */
+  getLatestDepth(symbol: string): Level2Depth | null {
+    return this.depthBySymbol.get(this.normalize(symbol)) ?? null;
+  }
+
+  /** Latest honest Level 1 quote retained for `symbol`, or null. */
+  getLatestQuote(symbol: string): Level1Quote | null {
+    return this.quoteBySymbol.get(this.normalize(symbol)) ?? null;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Subscriptions (events)
+  // ---------------------------------------------------------------------------
 
   onQuote(callback: QuoteSubscriptionCallback): () => void {
     this.quoteListeners.add(callback);
@@ -298,19 +454,22 @@ export class MarketDataSubscriptionManager {
     return () => this.depthListeners.delete(callback);
   }
 
-  /** Emitted whenever the honest supply composition changes (subscribe/unsubscribe/status). */
+  /** Emitted whenever display-symbol supply changes (watch/unwatch/status/seed). */
   onSupplyChange(callback: SupplySubscriptionCallback): () => void {
     this.supplyListeners.add(callback);
     return () => this.supplyListeners.delete(callback);
   }
 
-  /** Tears the manager down: unsubscribes, unbinds, clears buffers and listeners. */
+  /** Tears the manager down: unwatches, unbinds, clears buffers and listeners. */
   destroy(): void {
     void this.deactivateSymbol();
     this.barsBySymbol.clear();
     this.tradesBySymbol.clear();
     this.depthBySymbol.clear();
-    this.lastDataAtByCapability.clear();
+    this.quoteBySymbol.clear();
+    this.dailyBySymbol.clear();
+    this.lastDataAtBySymbol.clear();
+    this.liveSubs.clear();
     this.quoteListeners.clear();
     this.barListeners.clear();
     this.tradeListeners.clear();
@@ -318,29 +477,65 @@ export class MarketDataSubscriptionManager {
     this.supplyListeners.clear();
   }
 
+  /** Unwatch all + clear everything, keeps provider listener binding intact for reuse. */
+  async resetForTest(): Promise<void> {
+    await this.deactivateSymbol();
+    this.barsBySymbol.clear();
+    this.tradesBySymbol.clear();
+    this.depthBySymbol.clear();
+    this.quoteBySymbol.clear();
+    this.dailyBySymbol.clear();
+    this.lastDataAtBySymbol.clear();
+    this.liveSubs.clear();
+  }
+
   // ---------------------------------------------------------------------------
-  // Supplier lifecycle
+  // Subscription bookkeeping (idempotent method-level dedupe)
   // ---------------------------------------------------------------------------
 
-  private subscribeCapability(
+  private applyLiveCapability(
     provider: MarketDataProvider,
     capability: MarketDataCapability,
     symbol: string
   ): void {
-    switch (capability) {
-      case 'quotes':
+    const live = this.liveSubs.get(symbol) ?? new Map<MarketDataProvider, Set<LiveMethodKey>>();
+    let keys = live.get(provider);
+    if (!keys) {
+      keys = new Set<LiveMethodKey>();
+      live.set(provider, keys);
+    }
+    for (const key of capabilityKeys(capability)) {
+      if (keys.has(key)) continue; // already open → no duplicate subscription
+      keys.add(key);
+      this.invokeSubscribe(provider, key, symbol);
+    }
+    this.liveSubs.set(symbol, live);
+  }
+
+  private releaseLiveCapability(
+    provider: MarketDataProvider,
+    capability: MarketDataCapability,
+    symbol: string
+  ): void {
+    const live = this.liveSubs.get(symbol);
+    const keys = live?.get(provider);
+    if (!live || !keys) return;
+    for (const key of capabilityKeys(capability)) {
+      if (!keys.has(key)) continue;
+      keys.delete(key);
+      this.invokeUnsubscribe(provider, key, symbol);
+    }
+    if (keys.size === 0) live.delete(provider);
+    if (live && live.size === 0) this.liveSubs.delete(symbol);
+  }
+
+  private invokeSubscribe(provider: MarketDataProvider, key: LiveMethodKey, symbol: string): void {
+    switch (key) {
+      case 'quote-tape':
         provider.subscribeQuotes(symbol);
         break;
-      case 'streamingBars':
-        // All current streaming suppliers derive 1m/5m from the live tape; only the
-        // timeframes a provider genuinely streams are requested, never fabricated.
+      case 'bars:1m':
         provider.subscribeBars(symbol, '1m');
-        provider.subscribeBars(symbol, '5m');
-        break;
-      case 'trades':
-        // Normalized trade prints ride the same provider's Level 1 tape; only ask the
-        // provider to open a tape it honestly declares (quotes). Never fake a tape.
-        if (provider.getCapabilities().quotes) provider.subscribeQuotes(symbol);
         break;
       case 'depth':
         provider.subscribeDepth?.(symbol);
@@ -348,21 +543,13 @@ export class MarketDataSubscriptionManager {
     }
   }
 
-  private unsubscribeCapability(
-    provider: MarketDataProvider,
-    capability: MarketDataCapability,
-    symbol: string
-  ): void {
-    switch (capability) {
-      case 'quotes':
+  private invokeUnsubscribe(provider: MarketDataProvider, key: LiveMethodKey, symbol: string): void {
+    switch (key) {
+      case 'quote-tape':
         provider.unsubscribeQuotes(symbol);
         break;
-      case 'streamingBars':
+      case 'bars:1m':
         provider.unsubscribeBars(symbol, '1m');
-        provider.unsubscribeBars(symbol, '5m');
-        break;
-      case 'trades':
-        if (provider.getCapabilities().quotes) provider.unsubscribeQuotes(symbol);
         break;
       case 'depth':
         provider.unsubscribeDepth?.(symbol);
@@ -370,11 +557,10 @@ export class MarketDataSubscriptionManager {
     }
   }
 
-  /**
-   * Registers normalized event listeners on a provider exactly once. The manager only
-   * ever consumes the neutral MarketDataProvider contract, so no vendor knowledge
-   * leaks above this layer.
-   */
+  // ---------------------------------------------------------------------------
+  // Supplier lifecycle
+  // ---------------------------------------------------------------------------
+
   private bindProvider(provider: MarketDataProvider): void {
     if (this.unsubsByProvider.has(provider)) return;
     const unsubs: Array<() => void> = [];
@@ -385,8 +571,10 @@ export class MarketDataSubscriptionManager {
       unsubs.push(provider.onTrade((trade) => this.handleTrade(trade)));
     }
     unsubs.push(
-      provider.onStatusChange(() => {
-        this.refreshSymbolStatus();
+      provider.onStatusChange((status) => {
+        // On provider (re)connect, re-open every (symbol, capability) routed to it so
+        // streams survive reconnect without restarting Dizer or re-adding tickers.
+        if (status.connected) this.reopenProviderSubscriptions(provider);
         this.emitSupply();
       })
     );
@@ -400,18 +588,53 @@ export class MarketDataSubscriptionManager {
     this.unsubsByProvider.delete(provider);
   }
 
+  private reopenProviderSubscriptions(provider: MarketDataProvider): void {
+    for (const [sym, caps] of this.subscriptions) {
+      this.liveSubs.get(sym)?.delete(provider); // allow re-invocation after reconnect
+      for (const [capability, supplier] of caps) {
+        if (supplier === provider) {
+          this.touchLastData(sym, capability);
+          this.applyLiveCapability(provider, capability, sym);
+        }
+      }
+    }
+  }
+
   // ---------------------------------------------------------------------------
-  // Normalized fan-out (scoped to the active symbol; never leaks closed symbols)
+  // Seeding (background: 1m REST history + day snapshot) per watched symbol
+  // ---------------------------------------------------------------------------
+
+  private async seedSymbol(symbol: string): Promise<void> {
+    const [oneBars, day] = await Promise.all([
+      this.getHistoricalBars(symbol, '1m', SEED_1M_LIMIT),
+      this.getDaySnapshot(symbol),
+    ]);
+    if (!this.watchedSymbols.has(symbol)) return; // unwatched while seeding
+    const existing = this.barsBySymbol.get(symbol) ?? {};
+    existing['1m'] = mergeCandleSeries(oneBars, existing['1m'] ?? []);
+    this.barsBySymbol.set(symbol, existing);
+    this.dailyBySymbol.set(symbol, composeDaily(day));
+    // Seeds changing ⇒ repaint whatever is displayed (also surfaces supply updates).
+    this.emitSupply();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Normalized fan-out (buffered for ALL watched symbols; UI emission only for the
+  // DISPLAYED symbol so selection does not cross-contaminate other tickers)
   // ---------------------------------------------------------------------------
 
   private handleQuote(quote: Level1Quote): void {
-    if (!this.active || quote.symbol !== this.active.symbol) return;
-    this.lastDataAtByCapability.set('quotes', Date.now());
-    this.quoteListeners.forEach((listener) => listener(quote));
+    const sym = this.normalize(quote.symbol);
+    this.quoteBySymbol.set(sym, quote);
+    this.touchLastData(sym, 'quotes');
+    if (this.selectedSymbol === sym) {
+      this.quoteListeners.forEach((listener) => listener(quote));
+    }
   }
 
   private handleBar(bar: CandleBar): void {
-    const series = this.barsBySymbol.get(bar.symbol) || {};
+    const sym = this.normalize(bar.symbol);
+    const series = this.barsBySymbol.get(sym) || {};
     const list = series[bar.timeframe] ? [...series[bar.timeframe]!] : [];
     const existingIndex = list.findIndex((b) => b.timestamp === bar.timestamp);
     if (existingIndex >= 0) {
@@ -422,84 +645,44 @@ export class MarketDataSubscriptionManager {
     }
     const cap = BAR_SERIES_CAP[bar.timeframe];
     series[bar.timeframe] = cap !== undefined ? list.slice(-cap) : list;
-    this.barsBySymbol.set(bar.symbol, series);
+    this.barsBySymbol.set(sym, series);
 
-    if (!this.active || bar.symbol !== this.active.symbol) return;
-    this.lastDataAtByCapability.set('streamingBars', Date.now());
-    this.barListeners.forEach((listener) => listener(bar));
+    this.touchLastData(sym, 'streamingBars');
+    if (this.selectedSymbol === sym) {
+      this.barListeners.forEach((listener) => listener(bar));
+    }
   }
 
   private handleTrade(trade: MarketDataTrade): void {
-    const list = [...(this.tradesBySymbol.get(trade.symbol) ?? []), trade];
+    const sym = this.normalize(trade.symbol);
+    const list = [...(this.tradesBySymbol.get(sym) ?? []), trade];
     list.sort((a, b) => a.timestamp - b.timestamp);
-    this.tradesBySymbol.set(trade.symbol, list.slice(-TRADE_PRINT_CAP));
+    this.tradesBySymbol.set(sym, list.slice(-TRADE_PRINT_CAP));
 
-    if (!this.active || trade.symbol !== this.active.symbol) return;
-    this.lastDataAtByCapability.set('trades', Date.now());
-    this.tradeListeners.forEach((listener) => listener(trade));
+    this.touchLastData(sym, 'trades');
+    if (this.selectedSymbol === sym) {
+      this.tradeListeners.forEach((listener) => listener(trade));
+    }
   }
 
   private handleDepth(depth: Level2Depth): void {
-    // Buffered per symbol (multi-ticker friendly) BEFORE the active-symbol guard so
-    // non-React consumers can always read the last honest book for any symbol.
-    this.depthBySymbol.set(depth.symbol.trim().toUpperCase(), depth);
-    if (!this.active || depth.symbol !== this.active.symbol) return;
-    this.lastDataAtByCapability.set('depth', Date.now());
-    this.depthListeners.forEach((listener) => listener(depth));
+    const sym = this.normalize(depth.symbol);
+    this.depthBySymbol.set(sym, depth);
+
+    this.touchLastData(sym, 'depth');
+    if (this.selectedSymbol === sym) {
+      this.depthListeners.forEach((listener) => listener(depth));
+    }
   }
 
   // ---------------------------------------------------------------------------
   // Composite status plumbing
   // ---------------------------------------------------------------------------
 
-  /**
-   * Lead-supplier status for the active symbol: the BEST quality CONNECTED supplier
-   * among the resolved providers (REALTIME > DELAYED > nothing ⇒ UNAVAILABLE).
-   * Uses only real provider self-reports; never synthesizes a feed.
-   */
-  private composeSymbolStatus(
-    state: Pick<ActiveSymbolState, 'symbol' | 'resolved'>
-  ): MarketDataProviderStatus {
-    const suppliers = Array.from(state.resolved.values()).filter(
-      (p): p is MarketDataProvider => p !== null
-    );
-    const connected = suppliers.filter((p) => p.getStatus().connected);
-    const lead = [...connected].sort(
-      (a, b) =>
-        qualityRank(b.getStatus().dataQuality) - qualityRank(a.getStatus().dataQuality)
-    )[0];
-    if (!lead) {
-      return {
-        connected: false,
-        providerName: 'NONE',
-        dataQuality: 'UNAVAILABLE',
-        symbolsSubscribed: [state.symbol],
-        errorMessage:
-          'No connected provider can honestly supply the active symbol. Capability supply is UNAVAILABLE.',
-      };
-    }
-    const leadStatus = lead.getStatus();
-    return {
-      connected: true,
-      providerName: lead.name,
-      dataQuality:
-        leadStatus.dataQuality === 'DISCONNECTED' || leadStatus.dataQuality === 'UNAVAILABLE'
-          ? 'UNAVAILABLE'
-          : leadStatus.dataQuality,
-      latencyMs: leadStatus.latencyMs,
-      symbolsSubscribed: [state.symbol],
-      lastHeartbeat: leadStatus.lastHeartbeat,
-      errorMessage: leadStatus.errorMessage,
-      sessionPhase: leadStatus.sessionPhase,
-      role: leadStatus.role,
-      depthCapable: leadStatus.depthCapable,
-    };
-  }
-
-  private refreshSymbolStatus(): void {
-    const state = this.active;
-    if (!state) return;
-    state.status = this.composeSymbolStatus(state);
+  private touchLastData(symbol: string, capability: MarketDataCapability): void {
+    const map = this.lastDataAtBySymbol.get(symbol) ?? new Map<MarketDataCapability, number>();
+    map.set(capability, Date.now());
+    this.lastDataAtBySymbol.set(symbol, map);
   }
 
   private emitSupply(): void {
@@ -507,11 +690,6 @@ export class MarketDataSubscriptionManager {
     this.supplyListeners.forEach((listener) => listener(supply));
   }
 
-  /**
-   * Day-context is a provider-declared capability (not part of the live supply table):
-   * any connected provider that honestly implements `getDaySnapshot`. Routing reads
-   * through the capability-router contract so this layer stays vendor-agnostic.
-   */
   private dayContextRouter(): MarketDataProvider | null {
     const router: CapabilityRouter = this.router;
     return (
@@ -521,6 +699,10 @@ export class MarketDataSubscriptionManager {
           (p) => p.getStatus().connected && typeof p.getDaySnapshot === 'function'
         ) ?? null
     );
+  }
+
+  private normalize(symbol: string): string {
+    return symbol.trim().toUpperCase();
   }
 }
 
@@ -532,4 +714,21 @@ function qualityRank(quality: MarketDataProviderStatus['dataQuality']): number {
       : quality === 'DISCONNECTED'
         ? 1
         : 0;
+}
+
+/** Merge seed history with live bars; later live bars win on timestamp collision. */
+function mergeCandleSeries(seed: readonly CandleBar[], live: readonly CandleBar[]): CandleBar[] {
+  const byTs = new Map<number, CandleBar>();
+  for (const bar of seed) byTs.set(bar.timestamp, bar);
+  for (const bar of live) byTs.set(bar.timestamp, bar);
+  return Array.from(byTs.values())
+    .sort((a, b) => a.timestamp - b.timestamp)
+    .slice(-400);
+}
+
+function composeDaily(day: DayContextSnapshot | null): CandleBar[] {
+  if (!day) return [];
+  return [day.prevDailyBar, day.dailyBar]
+    .filter((bar): bar is CandleBar => bar !== null)
+    .sort((a, b) => a.timestamp - b.timestamp);
 }

@@ -1,21 +1,25 @@
 /**
- * Paper Party — Master Terminal Workspace (M5)
+ * Paper Party — Master Terminal Workspace (M6)
  *
  * High-density layout for active day traders (READ-ONLY MARKET DATA — no trading):
  * - Header: PAPER badge, symbol switcher, session clock, broker + composite data pills
  * - Body: TradingWorkspace — Level 1 tape, DAILY | 10 MINUTE | 1 MINUTE charts,
- *   Time & Sales bottom panel, and Level 2 DOM in the sidebar.
+ *   Time & Sales bottom panel, Level 2 DOM, and the TICKER UNIVERSE watchlist.
  *
- * Market-data wiring (M4→M5):
+ * Market-data wiring (M4→M6):
  *  - ONE non-React `MarketDataProviderRegistry` + `MarketDataSubscriptionManager` are
  *    held in refs (survive re-renders and StrictMode remounts). The registry connects
  *    Moomoo/OpenD, Alpaca, and Webull independently; capability-based routing lives in
  *    the manager, and ALL normalized data (quotes/bars/trades/depth/supply) stays
  *    reachable outside React for the future automation/strategy engine.
  *  - The UI only consumes the manager through `useTradingWorkspaceData`.
- *  - The default active symbol is intentionally EMPTY (never a hardcoded ticker); the
- *    user chooses a symbol via the header switcher / quick buttons.
- *  - TradeZero stays a READ-ONLY broker pill (M2 adapter); no order path exists in M5.
+ *  - M6 MULTI-TICKER UNIVERSE: a NON-React `TickerUniverseStore` (localStorage-injected
+ *    persistence) owns selected/MONITORED/armed tickers + key levels. The universe's
+ *    MONITORED set drives `manager.synchronizeWatchedSymbols(...)`; the workspace
+ *    selection is a PURE display retarget (`manager.selectSymbol`) and never disturbs
+ *    the monitoring of other tickers.
+ *  - The default selected symbol is intentionally EMPTY (never a hardcoded ticker).
+ *  - TradeZero stays a READ-ONLY broker pill (M2 adapter); no order path exists in M6.
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -27,6 +31,8 @@ import { MarketDataSubscriptionManager } from '../market-data/MarketDataSubscrip
 import { MoomooMarketDataProvider } from '../market-data/moomoo/MoomooMarketDataProvider';
 import { AlpacaMarketDataProvider } from '../market-data/alpaca/AlpacaMarketDataProvider';
 import { WebullMarketDataProvider } from '../market-data/webull/WebullMarketDataProvider';
+import { TickerUniverseStore } from '../universe/TickerUniverseStore';
+import { createLocalStorageUniversePersistence } from '../universe/persistence';
 import { TradeZeroBrokerAdapter } from '../broker/tradezero/TradeZeroBrokerAdapter';
 import type { TzConnectionSnapshot } from '../broker/tradezero/types';
 import type { CompositeMarketDataStatus } from '../types/marketData';
@@ -52,6 +58,12 @@ export const Terminal: React.FC = () => {
   const managerRef = useRef<MarketDataSubscriptionManager | null>(null);
   if (!managerRef.current) {
     managerRef.current = new MarketDataSubscriptionManager(registryRef.current);
+  }
+
+  // M6: non-React ticker universe (monitored/armed + key levels), persisted locally.
+  const universeRef = useRef<TickerUniverseStore | null>(null);
+  if (!universeRef.current) {
+    universeRef.current = new TickerUniverseStore(createLocalStorageUniversePersistence());
   }
 
   const [snapshot, setSnapshot] = useState<TzConnectionSnapshot | null>(null);
@@ -90,6 +102,15 @@ export const Terminal: React.FC = () => {
     };
   }, []);
 
+  // ---- M6: universe MONITORED set → manager watched set (diff-reconciled) ----
+  useEffect(() => {
+    const universe = universeRef.current!;
+    const manager = managerRef.current!;
+    const syncWatched = () => manager.synchronizeWatchedSymbols(universe.getMonitoredSymbols());
+    syncWatched();
+    return universe.subscribe(syncWatched);
+  }, []);
+
   const handleReconnectBroker = useCallback(() => {
     const adapter = adapterRef.current!;
     void adapter.connect();
@@ -111,7 +132,11 @@ export const Terminal: React.FC = () => {
         eodArmed={eodArmed}
         onToggleEodArmed={() => setEodArmed(!eodArmed)}
       />
-      <TradingWorkspace view={workspace} />
+      <TradingWorkspace
+        view={workspace}
+        universe={universeRef.current}
+        onSelectSymbol={handleSelectSymbol}
+      />
     </div>
   );
 };
