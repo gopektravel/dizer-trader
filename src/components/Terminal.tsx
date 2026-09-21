@@ -301,6 +301,11 @@ export const Terminal: React.FC = () => {
     marketStatus.connected && marketStatus.dataQuality === 'REALTIME';
   const dataProvider = dataProviderRef.current;
   const dataWarning = dataProvider?.getStreamSnapshot()?.warningMessage ?? undefined;
+  // TerminalHeader's feed pill models only REALTIME/DELAYED/DISCONNECTED and renders
+  // off connected/errorMessage; a shared-contract UNAVAILABLE is a stopped feed and
+  // displays faithfully as the DISCONNECTED pill. Never collapses the other states.
+  const headerDataQuality =
+    marketStatus.dataQuality === 'UNAVAILABLE' ? 'DISCONNECTED' : marketStatus.dataQuality;
 
   const currentPrice = quote?.last ?? 0;
 
@@ -315,7 +320,7 @@ export const Terminal: React.FC = () => {
         marketData={{
           name: 'ALPACA',
           connected: dataLive,
-          dataQuality: marketStatus.dataQuality,
+          dataQuality: headerDataQuality,
           sessionPhase: marketStatus.sessionPhase,
           errorMessage: marketStatus.errorMessage,
           warningMessage: dataWarning,

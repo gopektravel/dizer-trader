@@ -22,11 +22,15 @@ import {
   MarketDataProvider,
   MarketDataStatusCallback,
   QuoteCallback,
+  TradeCallback,
 } from '../MarketDataProvider';
 import {
   CandleBar,
+  DayContextSnapshot,
   Level1Quote,
+  MarketDataCapabilities,
   MarketDataProviderStatus,
+  MarketDataTrade,
   Timeframe,
 } from '../../types/marketData';
 import { isTauriRuntime } from '../../broker/tradezero/mappers';
@@ -72,6 +76,7 @@ export class AlpacaMarketDataProvider implements MarketDataProvider {
   private quoteListeners = new Set<QuoteCallback>();
   private barListeners = new Set<BarCallback>();
   private depthListeners = new Set<DepthCallback>();
+  private tradeListeners = new Set<TradeCallback>();
   private statusListeners = new Set<MarketDataStatusCallback>();
 
   private unlistenFns: UnlistenFn[] = [];
@@ -151,6 +156,20 @@ export class AlpacaMarketDataProvider implements MarketDataProvider {
     return { ...this.status, symbolsSubscribed: [...this.status.symbolsSubscribed] };
   }
 
+  public getCapabilities(): MarketDataCapabilities {
+    return {
+      quotes: true,
+      historicalBars: true,
+      streamingBars: true,
+      trades: true,
+      depth: false,
+    };
+  }
+
+  public getWarningMessage(): string | undefined {
+    return this.streamSnapshot?.warningMessage ?? undefined;
+  }
+
   /** Raw backend stream snapshot (state, feed, session phase, warnings) for UI chrome. */
   public getStreamSnapshot(): AlpacaStreamSnapshot | null {
     return this.streamSnapshot;
@@ -228,13 +247,33 @@ export class AlpacaMarketDataProvider implements MarketDataProvider {
     const oneMinute = bootstrap.oneMinuteBars.map(barToCandle);
     const fiveMinute = bootstrap.fiveMinuteBars.map(barToCandle);
     this.barsBySymbol.set(sym, { '1m': oneMinute, '5m': fiveMinute });
+    // Honest timeframes: the free IEX bootstrap only offers 1m/5m. Never pretend the
+    // provider can backfill other timeframes (10m/15m/1h require later aggregation).
     let result: CandleBar[];
     if (timeframe === '5m') {
       result = fiveMinute;
-    } else {
+    } else if (timeframe === '1m') {
       result = oneMinute;
+    } else {
+      return [];
     }
     return limit ? result.slice(-limit) : result;
+  }
+
+  /**
+   * Day context (daily + previous daily bars) used to seed the DAILY chart series and
+   * Level 1 day stats. Reuses the cached snapshot; fetches on demand if absent.
+   */
+  public async getDaySnapshot(symbol: string): Promise<DayContextSnapshot | null> {
+    const sym = symbol.trim().toUpperCase();
+    if (!sym) return null;
+    const cached = this.daySnapshots.get(sym);
+    const snapshot = cached ?? (await this.getSnapshot(sym));
+    if (!snapshot) return null;
+    return {
+      dailyBar: snapshot.dailyBar ? (snapshot.dailyBar as CandleBar) : null,
+      prevDailyBar: snapshot.prevDailyBar ? (snapshot.prevDailyBar as CandleBar) : null,
+    };
   }
 
   /**
@@ -288,6 +327,11 @@ export class AlpacaMarketDataProvider implements MarketDataProvider {
   public onDepth(callback: DepthCallback): () => void {
     this.depthListeners.add(callback);
     return () => this.depthListeners.delete(callback);
+  }
+
+  public onTrade(callback: TradeCallback): () => void {
+    this.tradeListeners.add(callback);
+    return () => this.tradeListeners.delete(callback);
   }
 
   public onStatusChange(callback: MarketDataStatusCallback): () => void {
@@ -354,6 +398,16 @@ export class AlpacaMarketDataProvider implements MarketDataProvider {
     state.lastTradeSize = trade.size;
     this.quoteStates.set(trade.symbol, state);
     this.emitComposedQuote(trade.symbol, state, this.daySnapshots.get(trade.symbol) || null);
+    const print: MarketDataTrade = {
+      symbol: trade.symbol,
+      source: 'Alpaca',
+      price: trade.price,
+      size: trade.size,
+      exchange: trade.exchange,
+      condition: trade.conditions.length > 0 ? trade.conditions.join(',') : undefined,
+      timestamp: trade.timestampMs,
+    };
+    this.tradeListeners.forEach((listener) => listener(print));
   }
 
   private onAlpacaBar(bar: AlpacaBar): void {

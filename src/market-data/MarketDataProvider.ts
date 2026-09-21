@@ -8,20 +8,41 @@
 
 import {
   CandleBar,
+  DayContextSnapshot,
   Level1Quote,
   Level2Depth,
+  MarketDataCapabilities,
+  MarketDataCapability,
   MarketDataProviderStatus,
+  MarketDataTrade,
   Timeframe,
 } from '../types/marketData';
 
 export type QuoteCallback = (quote: Level1Quote) => void;
 export type BarCallback = (bar: CandleBar) => void;
 export type DepthCallback = (depth: Level2Depth) => void;
+export type TradeCallback = (trade: MarketDataTrade) => void;
 export type MarketDataStatusCallback = (status: MarketDataProviderStatus) => void;
+
+/**
+ * Routing capability: resolves the preferred connected provider for a capability.
+ * Implemented by the registry; consumed by the subscription manager so symbol
+ * lifecycle stays independent of specific vendors.
+ */
+export interface CapabilityRouter {
+  getPreferredProvider(capability: MarketDataCapability): MarketDataProvider | null;
+  getProviders(): MarketDataProvider[];
+}
 
 export interface MarketDataProvider {
   /** Identifier of the data vendor (e.g., 'Alpaca', 'Polygon', 'DirectFeed') */
   readonly name: string;
+
+  /**
+   * Honest declared capabilities. Routing and supply status read this table; a
+   * provider never declares a capability it cannot actually deliver.
+   */
+  getCapabilities(): MarketDataCapabilities;
 
   /**
    * Connects to streaming WebSockets and initializes market data pipelines.
@@ -84,4 +105,21 @@ export interface MarketDataProvider {
   onBar(callback: BarCallback): () => void;
   onDepth(callback: DepthCallback): () => void;
   onStatusChange(callback: MarketDataStatusCallback): () => void;
+
+  /**
+   * Registers a callback for normalized trade prints (Time & Sales) on symbols this
+   * provider is subscribed to. Providers without genuine trade prints do NOT implement
+   * this method (routing never falls back to a provider that cannot print trades).
+   */
+  onTrade?(callback: TradeCallback): () => void;
+
+  /**
+   * Day-context snapshot (daily/previous-day bar) used to seed the DAILY series and
+   * Level 1 day stats. Optional: a provider that cannot supply a day context omits
+   * the method and is never asked to fabricate one.
+   */
+  getDaySnapshot?(symbol: string): Promise<DayContextSnapshot | null>;
+
+  /** Optional backend warning message for UI chrome (never an error fabric). */
+  getWarningMessage?(): string | undefined;
 }
