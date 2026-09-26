@@ -21,6 +21,9 @@ pub struct MoomooTrade {
     pub size: i64,
     pub exchange: Option<String>,
     pub condition: Option<String>,
+    /// Raw provider trade direction (OpenD Ticker.dir), preserved verbatim — never
+    /// synthesized. Semantics are per OpenD feed; the flag is only meaningful when Some.
+    pub direction: Option<i64>,
     pub timestamp_ms: i64,
 }
 
@@ -45,6 +48,22 @@ pub struct MoomooBarBootstrap {
     pub symbol: String,
     pub one_minute_bars: Vec<MoomooBar>,
     pub five_minute_bars: Vec<MoomooBar>,
+    /// Daily K-line history (Kl type DAY) for real long-term DAILY-chart context.
+    /// Best-effort: absent when the gateway cannot supply it (never fabricated).
+    pub daily_bars: Vec<MoomooBar>,
+    /// Per-timeframe request FAILURES (key "1m"/"5m"/"D"). Present only when that
+    /// channel genuinely failed (timeout, ret code, parse) and delivered NO usable
+    /// bars. A successful compile (primary or fallback) carries no entry — the UI
+    /// must keep a failing channel ERROR and never demote it to NO DATA.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub errors: Vec<MoomooBarError>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MoomooBarError {
+    pub timeframe: String,
+    pub detail: String,
 }
 
 #[derive(Debug, Clone, Serialize)]

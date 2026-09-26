@@ -33,6 +33,16 @@ pub async fn moomoo_unsubscribe(state: State<'_, MoomooState>, args: MoSymbolArg
 }
 
 #[tauri::command]
+pub async fn moomoo_subscribe_bars(state: State<'_, MoomooState>, args: MoSymbolArgs) -> Result<MoomooStreamSnapshot, String> {
+    state.0.subscribe_bars(&args.symbol).await
+}
+
+#[tauri::command]
+pub async fn moomoo_unsubscribe_bars(state: State<'_, MoomooState>, args: MoSymbolArgs) -> Result<MoomooStreamSnapshot, String> {
+    state.0.unsubscribe_bars(&args.symbol).await
+}
+
+#[tauri::command]
 pub async fn moomoo_subscribe_depth(state: State<'_, MoomooState>, args: MoSymbolArgs) -> Result<MoomooStreamSnapshot, String> {
     state.0.subscribe_depth(&args.symbol).await
 }
@@ -42,9 +52,43 @@ pub async fn moomoo_unsubscribe_depth(state: State<'_, MoomooState>, args: MoSym
     state.0.unsubscribe_depth(&args.symbol).await
 }
 
+/// Historical bootstrap for one symbol (1m + 5m aggregated from 1m + daily best-effort).
 #[tauri::command]
-pub async fn moomoo_get_bars(state: State<'_, MoomooState>, args: MoSymbolArgs) -> Result<MoomooBarBootstrap, String> {
-    state.0.get_bars(&args.symbol).await
+pub async fn moomoo_get_bars(
+    state: State<'_, MoomooState>,
+    args: MoSymbolArgs,
+) -> Result<MoomooBarBootstrap, String> {
+    let start = std::time::Instant::now();
+    let result = state.0.get_bars(&args.symbol).await;
+    match &result {
+        Ok(bs) => {
+            let err_summary = bs
+                .errors
+                .iter()
+                .map(|e| format!("{}={}", e.timeframe, e.detail))
+                .collect::<Vec<_>>()
+                .join("; ");
+            eprintln!(
+                "[paper-party runtime] moomoo_get_bars {} -> 1m={} 5m={} D={} ({}ms) first_1m={:?} last_1m={:?} first_D={:?} last_D={:?} errors=[{}]",
+                bs.symbol,
+                bs.one_minute_bars.len(),
+                bs.five_minute_bars.len(),
+                bs.daily_bars.len(),
+                start.elapsed().as_millis(),
+                bs.one_minute_bars.first().map(|b| b.timestamp),
+                bs.one_minute_bars.last().map(|b| b.timestamp),
+                bs.daily_bars.first().map(|b| b.timestamp),
+                bs.daily_bars.last().map(|b| b.timestamp),
+                err_summary
+            );
+        }
+        Err(e) => eprintln!(
+            "[paper-party runtime] moomoo_get_bars {} -> ERR {e} ({}ms)",
+            args.symbol,
+            start.elapsed().as_millis()
+        ),
+    }
+    result
 }
 
 #[tauri::command]

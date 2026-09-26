@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Paper Party Day Trading Terminal"
 authors = ["Paper Party Team"]
 edition = "2021"
+default-run = "paper-party"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
@@ -28,6 +29,12 @@ dotenvy = "0.15"
 tokio-tungstenite = { version = "0.30.0", features = ["connect", "handshake", "native-tls"] }
 futures-util = "0.3.34"
 chrono = "0.4.45"
+native-tls = "0.2"
+tokio-native-tls = "0.3"
+base64 = "0.21"
+hmac = "0.13"
+md-5 = "0.11"
+sha1 = "0.11"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

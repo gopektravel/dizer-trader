@@ -187,4 +187,205 @@ describe('supply status honesty', () => {
     expect(manager.getSupplyStatus().length).toBeGreaterThan(0);
     expect(manager.getSupplyStatus().every((item) => item.supplier === 'FakeFeed')).toBe(true);
   });
+
+  it('surfaces a LIVE depth subscription REQUEST failure honestly as L2 ERROR', async () => {
+    // A provider that implements the optional getDepthError duck type must have its
+    // depth subscription failure reflected in the supply surface — an endless
+    // "WAITING FOR BOOK" is never honest when the request itself failed.
+    const registry = new MarketDataProviderRegistry();
+    const fake = new FakeProvider('FakeFeed', [makeBar('AAPL', '1m', 1000)]);
+    const depthError = new Map<string, string>([['AAPL', 'No Moomoo entitlement for level 2 depth']]);
+    const getDepthError = (s: string): string | undefined => depthError.get(s);
+    (fake as unknown as { getDepthError: (s: string) => string | undefined }).getDepthError = getDepthError;
+    registry.register(fake);
+    const manager = new MarketDataSubscriptionManager(registry);
+    await manager.watchSymbol('AAPL');
+
+    const depth = manager.getSupplyStatus('AAPL').find((item) => item.capability === 'depth');
+    expect(depth).toBeDefined();
+    expect(depth?.errorMessage).toContain('No Moomoo entitlement');
+    expect(depth?.note).toContain('No Moomoo entitlement');
+
+    // The moment real ORDER_BOOK data arrives the provider clears its error and the
+    // ladder goes LIVE (mirrors MoomooMarketDataProvider.clearDepthError on moomoo:depth).
+    depthError.delete('AAPL');
+    fake.emitDepth(makeDepth('AAPL'));
+    const depthAfter = manager.getSupplyStatus('AAPL').find((item) => item.capability === 'depth');
+    expect(depthAfter?.errorMessage).toBeUndefined();
+    expect(manager.getLatestDepth('AAPL')?.bids.length).toBeGreaterThan(0);
+  });
+});
+
+describe('activateSelection (generic display activation — SELECTED ≠ MONITORED)', () => {
+  it('fully loads a never-universe ticker for display without marking it monitored', async () => {
+    const { manager, fake } = newManager();
+    // The universe monitors NOTHING; AAPL does not exist in any monitored set.
+    manager.synchronizeWatchedSymbols([]);
+    await manager.activateSelection('AAPL');
+
+    // Display-activated: watched + subscribed + seeded for the workspace.
+    expect(manager.getSelectedSymbol()).toBe('AAPL');
+    expect(manager.getWatchedSymbols()).toEqual(['AAPL']);
+    expect(fake.subscribeQuotesCount.get('AAPL')).toBe(1);
+    expect(fake.subscribeBarsCount.get('AAPL')?.['1m']).toBe(1);
+    expect(fake.subscribeDepthCount.get('AAPL')).toBe(1);
+    expect(manager.getBarSeries('AAPL', '1m')).toHaveLength(2);
+
+    // A later universe reconcile must NOT kill the display-only symbol.
+    manager.synchronizeWatchedSymbols(['MSFT']);
+    expect(manager.getWatchedSymbols().sort()).toEqual(['AAPL', 'MSFT']);
+    expect(fake.openQuotes.has('AAPL')).toBe(true);
+    expect(fake.unsubscribeQuotesCount.get('AAPL') ?? 0).toBe(0);
+  });
+
+  it('releases the previous display-only symbol on a switch; a monitored one stays', async () => {
+    const { manager, fake } = newManager();
+    manager.synchronizeWatchedSymbols(['NVDA']); // NVDA is MONITORED.
+    await manager.activateSelection('NVDA');
+    await manager.activateSelection('MSFT');
+
+    // NVDA monitored → stays watched; MSFT became display-only.
+    expect(fake.openQuotes.has('NVDA')).toBe(true);
+    expect(manager.getWatchedSymbols().sort()).toEqual(['MSFT', 'NVDA']);
+    expect(fake.unsubscribeQuotesCount.get('NVDA') ?? 0).toBe(0);
+
+    await manager.activateSelection('PLTR');
+    // MSFT was display-only and is no longer displayed → cleanly released.
+    expect(fake.openQuotes.has('MSFT')).toBe(false);
+    expect(fake.unsubscribeQuotesCount.get('MSFT')).toBe(1);
+    expect(fake.openQuotes.has('NVDA')).toBe(true);
+    expect(manager.getWatchedSymbols().sort()).toEqual(['NVDA', 'PLTR']);
+  });
+
+  it('is idempotent on repeat selection and never marks anything monitored', async () => {
+    const { manager, fake } = newManager();
+    await manager.activateSelection('AAPL');
+    await manager.activateSelection('AAPL');
+    await manager.activateSelection('AAPL');
+    expect(fake.subscribeQuotesCount.get('AAPL')).toBe(1);
+    expect(fake.subscribeBarsCount.get('AAPL')?.['1m']).toBe(1);
+    expect(manager.getWatchedSymbols()).toEqual(['AAPL']);
+    expect(manager.getWatchedSymbols()).not.toContain('MSFT');
+  });
+
+  it('honestly resolves EMPTY when the provider delivers nothing (never hangs LOADING)', async () => {
+    const registry = new MarketDataProviderRegistry();
+    const empty = new FakeProvider('EmptyFeed', []);
+    registry.register(empty);
+    const manager = new MarketDataSubscriptionManager(registry);
+    await manager.activateSelection('XYZ');
+
+    const supply = manager.getSupplyStatus('XYZ');
+    expect(supply.length).toBeGreaterThan(0);
+    expect(supply.every((item) => item.connected)).toBe(true);
+    expect(supply.every((item) => item.emptyResolved)).toBe(true);
+
+    // Genuine data arrival clears the flag for that capability (NO DATA → live).
+    empty.emitQuote(makeQuote('XYZ', 10));
+    const quotes = manager.getSupplyStatus('XYZ').find((s) => s.capability === 'quotes')!;
+    expect(quotes.emptyResolved).toBe(false);
+    expect(quotes.lastDataAtMs).not.toBeUndefined();
+  });
+
+  it('includes historicalBars in the supply surface so DAILY loading tracks the backfill', async () => {
+    const { manager } = newManager();
+    await manager.activateSelection('AAPL');
+    const supply = manager.getSupplyStatus('AAPL');
+    const history = supply.find((s) => s.capability === 'historicalBars')!;
+    expect(history).toBeDefined();
+    expect(history.supplier).toBe('FakeFeed');
+    expect(history.connected).toBe(true);
+  });
+});
+
+describe('trades (Time & Sales) buffer integrity', () => {
+  it('keeps prints ordered by timestamp and capped at the bounded buffer', async () => {
+    const { manager, fake } = newManager();
+    await manager.watchSymbol('AAPL');
+    manager.selectSymbol('AAPL');
+    const received: string[] = [];
+    manager.onTrade((t) => received.push(`t${t.timestamp}`));
+
+    for (let i = 0; i < 410; i++) {
+      fake.emitTrade({ symbol: 'AAPL', source: 'FakeFeed', price: 100, size: 1, timestamp: i });
+    }
+    expect(received).toHaveLength(410);
+
+    const buffered = manager.getTradePrints('AAPL');
+    // Bounded buffer: newest 400 are retained, none lost to the UI path.
+    expect(buffered).toHaveLength(400);
+    expect(buffered[0].timestamp).toBe(10);
+    expect(buffered[buffered.length - 1].timestamp).toBe(409);
+    const ts = buffered.map((t) => t.timestamp);
+    expect([...ts].sort((a, b) => a - b)).toEqual(ts);
+  });
+
+  it('touches trades staleness and reports REALTIME while prints flow', async () => {
+    const { manager, fake } = newManager();
+    await manager.watchSymbol('AAPL');
+    manager.selectSymbol('AAPL');
+    fake.emitTrade({ symbol: 'AAPL', source: 'FakeFeed', price: 100.5, size: 200, timestamp: Date.now() });
+    const trades = manager.getSupplyStatus('AAPL').find((s) => s.capability === 'trades')!;
+    expect(trades.connected).toBe(true);
+    expect(trades.lastDataAtMs).toBeDefined();
+  });
+
+  it('clears the trade prints buffer on unwatch (no stale prints after cleanup)', async () => {
+    const { manager, fake } = newManager();
+    await manager.watchSymbol('AAPL');
+    manager.selectSymbol('AAPL');
+    fake.emitTrade({ symbol: 'AAPL', source: 'FakeFeed', price: 100, size: 5, timestamp: Date.now() });
+    expect(manager.getTradePrints('AAPL')).toHaveLength(1);
+
+    await manager.unwatchSymbol('AAPL');
+    expect(manager.getTradePrints('AAPL')).toHaveLength(0);
+  });
+
+  it('keeps per-symbol print buffers isolated across a symbol switch (no stale/mixed prints)', async () => {
+    const { manager, fake } = newManager();
+    await manager.watchSymbol('AAPL');
+    await manager.watchSymbol('MSFT');
+    manager.selectSymbol('AAPL');
+
+    const seen: string[] = [];
+    manager.onTrade((t) => seen.push(`${t.symbol}:${t.timestamp}`));
+
+    // Non-displayed symbol's prints buffer but never reach the UI tape.
+    fake.emitTrade({ symbol: 'MSFT', source: 'FakeFeed', price: 49.5, size: 10, timestamp: 1 });
+    expect(seen).toEqual([]);
+    expect(manager.getTradePrints('MSFT')).toHaveLength(1);
+
+    // Switching to MSFT repaints from ITS OWN buffer — no AAPL contamination.
+    manager.selectSymbol('MSFT');
+    fake.emitTrade({ symbol: 'MSFT', source: 'FakeFeed', price: 49.6, size: 20, timestamp: 2 });
+    expect(seen).toEqual(['MSFT:2']);
+    expect(manager.getTradePrints('MSFT')).toHaveLength(2);
+    expect(manager.getTradePrints('AAPL')).toHaveLength(0);
+  });
+
+  it('preserves genuine provider print metadata through the buffer', async () => {
+    const { manager, fake } = newManager();
+    await manager.watchSymbol('NVDA');
+    manager.selectSymbol('NVDA');
+    fake.emitTrade({
+      symbol: 'NVDA',
+      source: 'Moomoo/OpenD',
+      price: 225.02,
+      size: 350,
+      condition: 'ExtendedTradingHours',
+      direction: 2,
+      timestamp: 1234_600,
+    });
+    const prints = manager.getTradePrints('NVDA');
+    expect(prints).toHaveLength(1);
+    expect(prints[0]).toMatchObject({
+      symbol: 'NVDA',
+      source: 'Moomoo/OpenD',
+      price: 225.02,
+      size: 350,
+      condition: 'ExtendedTradingHours',
+      direction: 2,
+      timestamp: 1234_600,
+    });
+  });
 });

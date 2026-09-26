@@ -7,6 +7,7 @@ dist-ssr/
 # Tauri / Rust build artifacts
 src-tauri/target/
 **/target/
+tauri_app_lib.dll
 
 # Environment, Secrets, and API Keys
 .env

@@ -8,7 +8,12 @@
  *             / webull_unsubscribe / webull_get_bars / webull_get_snapshot
  *   events:   webull:state, webull:quote, webull:trade, webull:bar
  *
- * ROLE (informational advertising): Webull is the pre-market/backup LEVEL 1
+ * M6: the frontend NOW consumes `webull:quote` + `webull:trade` (Trades are
+ * declared). Bars are NOT consumed: `streamingBars` stays false because a Webull
+ * bar stream for the current session has not been observed delivering end-to-end,
+ * so routing never claims it can — honest NOT VERIFIED / UNAVAILABLE instead.
+ *
+ * ROLE (informational advertising): Webull is the pre-market/backup LEVEL 1 + T&S
  * source. It is DEPTH-IGNORANT by design:
  *   - It NEVER fabricates Level 2 depth; on Webull consumer plans Level 2
  *     entitlement is not reliably available across sessions.
@@ -23,8 +28,11 @@
 
 import {
   CandleBar,
+  DayContextSnapshot,
+  Level1Quote,
   MarketDataCapabilities,
   MarketDataProviderStatus,
+  MarketDataTrade,
   Timeframe,
 } from '../../types/marketData';
 import {
@@ -32,16 +40,20 @@ import {
   DepthCallback,
   MarketDataProvider,
   QuoteCallback,
+  TradeCallback,
 } from '../MarketDataProvider';
 import {
   WebullBar,
   WebullBarBootstrap,
   WebullQuote,
+  WebullSnapshot,
   WebullStreamSnapshot,
   WebullTrade,
 } from './types';
 import { invoke } from '@tauri-apps/api/core';
+import { listen, UnlistenFn } from '@tauri-apps/api/event';
 import { isTauriRuntime } from '../../broker/tradezero/mappers';
+import { rtLog } from '../rtLog';
 
 export interface WebullQuoteState {
   lastQuote: WebullQuote | null;
@@ -71,8 +83,15 @@ export class WebullMarketDataProvider implements MarketDataProvider {
   };
 
   private quoteStates = new Map<string, WebullQuoteState>();
+  /** Cached REST day-context snapshots per symbol (feed L1 day stats + tape seed). */
+  private snapshots = new Map<string, WebullSnapshot>();
   private quoteListeners = new Set<QuoteCallback>();
+  private tradeListeners = new Set<TradeCallback>();
   private statusListeners = new Set<(status: MarketDataProviderStatus) => void>();
+
+  private unlistenFns: UnlistenFn[] = [];
+  private listening = false;
+  private bindPromise: Promise<UnlistenFn[]> | null = null;
 
   public async connect(): Promise<void> {
     if (!isTauriRuntime()) {
@@ -82,6 +101,9 @@ export class WebullMarketDataProvider implements MarketDataProvider {
         errorMessage: 'Webull backend unreachable. Run inside the Tauri shell.',
       });
       return;
+    }
+    if (!this.listening) {
+      await this.bindBackendEvents();
     }
     const snapshot = await invoke<WebullStreamSnapshot>('webull_connect').catch((err) => {
       this.setStatus({
@@ -95,9 +117,24 @@ export class WebullMarketDataProvider implements MarketDataProvider {
   }
 
   public async disconnect(): Promise<void> {
-    if (!isTauriRuntime()) return;
+    if (!isTauriRuntime()) {
+      this.setStatus({ connected: false, dataQuality: 'DISCONNECTED', symbolsSubscribed: [] });
+      return;
+    }
     const snapshot = await invoke<WebullStreamSnapshot>('webull_disconnect').catch(() => null);
     if (snapshot) this.applyStreamSnapshot(snapshot);
+    if (this.bindPromise) {
+      try {
+        await this.bindPromise;
+      } catch {
+        /* listeners still become available via the assigned array below */
+      }
+    }
+    if (this.listening) {
+      this.unlistenFns.forEach((unlisten) => unlisten());
+      this.unlistenFns = [];
+      this.listening = false;
+    }
   }
 
   public getStatus(): MarketDataProviderStatus {
@@ -105,15 +142,14 @@ export class WebullMarketDataProvider implements MarketDataProvider {
   }
 
   public getCapabilities(): MarketDataCapabilities {
-    // Honest declaration: Level 1 + historical bars only. The Webull backend module
-    // does not exist yet in this milestone, so streaming bars and trade prints are NOT
-    // declared (the frontend binds no webull:bar / webull:trade events) and Level 2
+    // Honest declaration: Level 1 quotes + trade prints + historical bars. Streaming
+    // bars are NOT declared (no observed webull:bar delivery end-to-end) and Level 2
     // is never fabricated. Routing never falls back to Webull for those capabilities.
     return {
       quotes: true,
       historicalBars: true,
       streamingBars: false,
-      trades: false,
+      trades: true,
       depth: false,
     };
   }
@@ -133,11 +169,12 @@ export class WebullMarketDataProvider implements MarketDataProvider {
     const sym = symbol.trim().toUpperCase();
     if (!sym) return;
     this.quoteStates.delete(sym);
+    this.snapshots.delete(sym);
     void invoke('webull_unsubscribe', { symbol: sym }).catch(() => undefined);
   }
 
-  public subscribeBars(symbol: string, _timeframe: Timeframe): void {
-    this.subscribeQuotes(symbol);
+  public subscribeBars(_symbol: string, _timeframe: Timeframe): void {
+    this.subscribeQuotes(_symbol);
   }
 
   public unsubscribeBars(symbol: string, timeframe: Timeframe): void {
@@ -170,17 +207,60 @@ export class WebullMarketDataProvider implements MarketDataProvider {
     if (!bootstrap) return [];
     const oneMinute = bootstrap.oneMinuteBars.map(webullBarToCandle);
     const fiveMinute = bootstrap.fiveMinuteBars.map(webullBarToCandle);
-    // Honest timeframes: only 1m/5m are offered by the bootstrap. Never pretend to
-    // backfill 10m/15m/1h/D (those require later aggregation and are never fabricated).
+    const daily = bootstrap.dailyBars.map(webullBarToCandle);
+    // Honest timeframes: only 1m/5m/D are offered by the bootstrap. Never pretend to
+    // backfill 10m/15m/1h (those require later aggregation and are never fabricated).
     let result: CandleBar[];
     if (timeframe === '5m') {
       result = fiveMinute;
+    } else if (timeframe === 'D') {
+      result = daily;
     } else if (timeframe === '1m') {
       result = oneMinute;
     } else {
       return [];
     }
     return limit ? result.slice(-limit) : result;
+  }
+
+  public async getDaySnapshot(symbol: string): Promise<DayContextSnapshot | null> {
+    const sym = symbol.trim().toUpperCase();
+    if (!sym || !isTauriRuntime()) return null;
+    const cached = this.snapshots.get(sym);
+    if (cached) return { dailyBar: null, prevDailyBar: null };
+    const snapshot = await invoke<WebullSnapshot | null>('webull_get_snapshot', { symbol: sym })
+      .then((s) => {
+        rtLog(
+          'boundary-4.webull_snapshot',
+          `${sym} lastQuote=${s?.lastQuote ? 'yes' : 'no'} OHLC=${s?.open != null ? 'yes' : 'no'}`
+        );
+        return s;
+      })
+      .catch((err) => {
+        const msg = this.errorMessage(err);
+        rtLog('boundary-4.webull_snapshot_err', `${sym} ERR ${msg}`);
+        this.setStatus({ errorMessage: msg });
+        return null;
+      });
+    if (!snapshot) return null;
+    this.snapshots.set(sym, snapshot);
+    // Seed the Level 1 tape with the snapshot's genuine bid/ask/last when no live push
+    // has arrived yet (outside a session the MQTT feed pushes nothing, so without this
+    // the tape would sit empty even though the REST snapshot carries a real book). A
+    // genuine realtime push overwrites it.
+    if (snapshot.lastQuote) {
+      if (!this.quoteStates.has(sym)) {
+        this.quoteStates.set(sym, { ...EMPTY_WEBULL_QUOTE_STATE });
+      }
+      const state = this.quoteStates.get(sym)!;
+      if (!state.lastQuote) state.lastQuote = snapshot.lastQuote;
+      const composed = this.composeQuote(sym, state);
+      if (composed) this.quoteListeners.forEach((listener) => listener(composed));
+    }
+    // The DAILY series is authoritative from the REST D1 history (webull_get_bars); the
+    // snapshot's OHLC is used for Level 1 day stats only — never fabricated into a candle
+    // that could duplicate today's real D bar. Honest nulls here.
+    return { dailyBar: null, prevDailyBar: null };
   }
 
   public onQuote(callback: QuoteCallback): () => void {
@@ -196,9 +276,95 @@ export class WebullMarketDataProvider implements MarketDataProvider {
     return () => undefined;
   }
 
+  public onTrade(callback: TradeCallback): () => void {
+    this.tradeListeners.add(callback);
+    return () => this.tradeListeners.delete(callback);
+  }
+
   public onStatusChange(callback: (status: MarketDataProviderStatus) => void): () => void {
     this.statusListeners.add(callback);
     return () => this.statusListeners.delete(callback);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Backend event binding
+  // ---------------------------------------------------------------------------
+
+  private async bindBackendEvents(): Promise<void> {
+    if (this.bindPromise) {
+      await this.bindPromise;
+      return;
+    }
+    this.listening = true;
+    this.bindPromise = Promise.all([
+      listen<WebullStreamSnapshot>('webull:state', (event) =>
+        this.applyStreamSnapshot(event.payload)
+      ),
+      listen<WebullQuote>('webull:quote', (event) => this.onWebullQuote(event.payload)),
+      listen<WebullTrade>('webull:trade', (event) => this.onWebullTrade(event.payload)),
+    ]);
+    try {
+      this.unlistenFns = await this.bindPromise;
+    } finally {
+      this.bindPromise = null;
+    }
+  }
+
+  private onWebullQuote(quote: WebullQuote): void {
+    const state = this.quoteStates.get(quote.symbol) || { ...EMPTY_WEBULL_QUOTE_STATE };
+    state.lastQuote = quote;
+    this.quoteStates.set(quote.symbol, state);
+    const composed = this.composeQuote(quote.symbol, state);
+    if (composed) this.quoteListeners.forEach((listener) => listener(composed));
+  }
+
+  private onWebullTrade(trade: WebullTrade): void {
+    const state = this.quoteStates.get(trade.symbol) || { ...EMPTY_WEBULL_QUOTE_STATE };
+    state.lastTrade = trade;
+    state.lastTradePrice = trade.price;
+    state.lastTradeSize = trade.size;
+    this.quoteStates.set(trade.symbol, state);
+    const composed = this.composeQuote(trade.symbol, state);
+    if (composed) this.quoteListeners.forEach((listener) => listener(composed));
+    const print: MarketDataTrade = {
+      symbol: trade.symbol,
+      source: 'Webull',
+      price: trade.price,
+      size: trade.size,
+      exchange: trade.exchange,
+      condition: trade.condition || undefined,
+      timestamp: trade.timestampMs,
+    };
+    this.tradeListeners.forEach((listener) => listener(print));
+  }
+
+  private composeQuote(symbol: string, state: WebullQuoteState): Level1Quote | null {
+    const quote = state.lastQuote;
+    if (!quote) return null;
+    const last = state.lastTradePrice ?? quote.last ?? quote.ask;
+    const lastSize = state.lastTradeSize ?? quote.lastSize ?? 0;
+    const snap = this.snapshots.get(symbol);
+    return {
+      symbol,
+      bid: quote.bid,
+      ask: quote.ask,
+      bidSize: quote.bidSize,
+      askSize: quote.askSize,
+      last,
+      lastSize,
+      spread: quote.ask - quote.bid,
+      // Day stats come straight from the REST day-context snapshot (real values); any
+      // field the backend did not supply stays an honest 0 (unknown), never invented.
+      volumeToday: snap?.volume ?? 0,
+      dayHigh: snap?.high ?? 0,
+      dayLow: snap?.low ?? 0,
+      dayOpen: snap?.open ?? 0,
+      previousClose: snap?.previousClose ?? 0,
+      changeAmount: snap?.change ?? 0,
+      changePercent: snap?.changeRatio ?? 0,
+      timestamp: quote.timestampMs,
+      source: 'Webull',
+    };
   }
 
   private applyStreamSnapshot(snapshot: WebullStreamSnapshot): void {
@@ -208,6 +374,7 @@ export class WebullMarketDataProvider implements MarketDataProvider {
       dataQuality: connected ? 'DELAYED' : 'DISCONNECTED',
       symbolsSubscribed: snapshot.subscribedSymbols,
       errorMessage: snapshot.errorMessage ?? undefined,
+      sessionPhase: snapshot.sessionPhase,
     });
   }
 
@@ -235,5 +402,6 @@ function webullBarToCandle(bar: WebullBar): CandleBar {
     volume: bar.volume,
     vwap: bar.vwap ?? undefined,
     tradeCount: bar.tradeCount ?? undefined,
+    source: 'Webull',
   };
 }

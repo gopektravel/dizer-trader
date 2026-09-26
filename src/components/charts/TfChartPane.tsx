@@ -50,16 +50,17 @@ export const TfChartPane: React.FC<TfChartPaneProps> = ({
         {symbol ? <CapabilityPill item={supplyItem} /> : null}
       </div>
     </div>
-    <PaneBody symbol={symbol} loading={loading} bars={bars} supplyItem={supplyItem} />
+    <PaneBody symbol={symbol} title={title} loading={loading} bars={bars} supplyItem={supplyItem} />
   </div>
 );
 
 const PaneBody: React.FC<{
   symbol: string;
+  title: string;
   loading: boolean;
   bars: CandleBar[];
   supplyItem: CapabilitySupply | null;
-}> = ({ symbol, loading, bars, supplyItem }) => {
+}> = ({ symbol, title, loading, bars, supplyItem }) => {
   if (!symbol) {
     return <StateOverlay tone="muted" text="ENTER SYMBOL" />;
   }
@@ -75,7 +76,14 @@ const PaneBody: React.FC<{
       />
     );
   }
-  return <CandleChart bars={bars} />;
+  return (
+    <CandleChart
+      key={symbol}
+      symbol={symbol}
+      bars={bars}
+      label={title}
+    />
+  );
 };
 
 const StateOverlay: React.FC<{ tone: 'muted' | 'cyan' | 'red'; text: string }> = ({ tone, text }) => {

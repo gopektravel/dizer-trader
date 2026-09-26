@@ -28,8 +28,6 @@ interface TerminalHeaderProps {
   onToggleEodArmed: () => void;
 }
 
-const QUICK_SYMBOLS = ['NVDA', 'TSLA', 'AAPL', 'AMD', 'SPY', 'QQQ'];
-
 const SESSION_PHASE_LABEL: Record<string, { label: string; color: string }> = {
   REGULAR: { label: 'REGULAR HOURS', color: 'var(--color-green)' },
   PRE_MARKET: { label: 'PRE-MARKET', color: 'var(--color-paper)' },
@@ -148,19 +146,6 @@ export const TerminalHeader: React.FC<TerminalHeaderProps> = ({
             spellCheck={false}
           />
         </form>
-
-        <div style={{ display: 'flex', gap: '3px' }}>
-          {QUICK_SYMBOLS.map((sym) => (
-            <button
-              key={sym}
-              type="button"
-              className={`quick-ticker-btn ${activeSymbol === sym ? 'active' : ''}`}
-              onClick={() => onSelectSymbol(sym)}
-            >
-              {sym}
-            </button>
-          ))}
-        </div>
       </div>
 
       {/* Center: Market Clock & Session State */}

@@ -99,6 +99,7 @@ impl From<crate::moomoo::protocol::RspEnvelope> for RawResponse {
 struct SubKind {
     basic: bool,
     depth: bool,
+    bars: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -118,6 +119,59 @@ enum Pending {
     Internal,
 }
 
+/// One resting order-book level (price + current shares + resting order count).
+#[derive(Debug, Clone)]
+struct OrderBookRow {
+    price: f64,
+    volume: i64,
+    order_count: i32,
+}
+
+/// Per-symbol maintained Level 2 book. OpenD ORDER_BOOK pushes are INCREMENTAL
+/// (only the changed levels); keys are prices scaled to tenths of a cent so float
+/// wobble can never split one price into two rows. A level with volume 0 is DELETED
+/// — that is how resting orders genuinely drain from the ladder.
+#[derive(Debug, Default)]
+struct OrderBookSession {
+    /// price-key (ascending) → row. Best ask = first (lowest price).
+    asks: BTreeMap<i64, OrderBookRow>,
+    /// price-key (ascending) → row. Best bid = last (highest price).
+    bids: BTreeMap<i64, OrderBookRow>,
+    updated_at: i64,
+}
+
+/// Coherent book key for a price — sub-cent granularity with float-wobble tolerance.
+fn book_key(price: f64) -> i64 {
+    (price * 1000.0).round() as i64
+}
+
+/**
+ * Merge one INCREMENTAL ORDER_BOOK push into the maintained session. Levels with
+ * volume > 0 are inserted/updated; a pushed level with volume 0 is DELETED (the
+ * resting orders drained). Unmentioned levels are left untouched.
+ */
+fn merge_order_book_update(book: &mut OrderBookSession, asks: &[OrderBook], bids: &[OrderBook]) {
+    for a in asks {
+        let key = book_key(a.price);
+        if a.price > 0.0 && a.volume > 0 {
+            book.asks.insert(key, OrderBookRow { price: a.price, volume: a.volume, order_count: a.order_count });
+        } else if a.price > 0.0 {
+            book.asks.remove(&key);
+        }
+    }
+    for b in bids {
+        let key = book_key(b.price);
+        if b.price > 0.0 && b.volume > 0 {
+            book.bids.insert(key, OrderBookRow { price: b.price, volume: b.volume, order_count: b.order_count });
+        } else if b.price > 0.0 {
+            book.bids.remove(&key);
+        }
+    }
+}
+
+/** Max levels emitted per side (the ladder renders the top dozen; this bounds payloads). */
+const SLICE_BOOK_MAX: usize = 30;
+
 #[derive(Debug)]
 struct Shared {
     state: &'static str,
@@ -131,6 +185,7 @@ struct Shared {
     has_realtime: bool,
     subscribed: BTreeMap<String, SubKind>,
     quote_cells: HashMap<String, QuoteCell>,
+    orderbooks: HashMap<String, OrderBookSession>,
     last_activity: Option<i64>,
     pending: HashMap<u32, Pending>,
     server_ver: Option<i64>,
@@ -150,6 +205,7 @@ impl Default for Shared {
             has_realtime: false,
             subscribed: BTreeMap::new(),
             quote_cells: HashMap::new(),
+            orderbooks: HashMap::new(),
             last_activity: None,
             pending: HashMap::new(),
             server_ver: None,
@@ -239,50 +295,85 @@ impl Client {
     }
 
     pub async fn unsubscribe(&self, symbol: &str) -> Result<MoomooStreamSnapshot, String> {
-        self.modify_subscription(symbol, false, false).await
+        let snap = self.modify_subscription(symbol, false, false).await?;
+        if let Ok((_market, code)) = normalize_security(symbol) {
+            let mut sh = self.shared.lock().await;
+            sh.orderbooks.remove(&code);
+        }
+        Ok(snap)
+    }
+
+    pub async fn subscribe_bars(&self, symbol: &str) -> Result<MoomooStreamSnapshot, String> {
+        self.modify_bars(symbol, true).await
+    }
+
+    pub async fn unsubscribe_bars(&self, symbol: &str) -> Result<MoomooStreamSnapshot, String> {
+        self.modify_bars(symbol, false).await
     }
 
     pub async fn subscribe_depth(&self, symbol: &str) -> Result<MoomooStreamSnapshot, String> {
+        // A fresh depth subscription must never inherit a stale cached book: clear the
+        // maintained session BEFORE subscribing so only new ORDER_BOOK pushes repopulate.
+        if let Ok((_market, code)) = normalize_security(symbol) {
+            let mut sh = self.shared.lock().await;
+            sh.orderbooks.remove(&code);
+        }
         self.modify_subscription(symbol, true, true).await
     }
 
     pub async fn unsubscribe_depth(&self, symbol: &str) -> Result<MoomooStreamSnapshot, String> {
-        self.modify_subscription(symbol, true, false).await
+        let snap = self.modify_subscription(symbol, true, false).await?;
+        if let Ok((_market, code)) = normalize_security(symbol) {
+            let mut sh = self.shared.lock().await;
+            sh.orderbooks.remove(&code);
+        }
+        Ok(snap)
     }
 
     async fn modify_subscription(&self, symbol: &str, depth: bool, want: bool) -> Result<MoomooStreamSnapshot, String> {
         let (market, code) = normalize_security(symbol).map_err(|e| e.to_string())?;
         let old = self.current_sub_kind(&code).await;
-        let new = if want {
-            SubKind { basic: old.basic || !depth, depth: old.depth || depth }
+        let new = if depth {
+            SubKind { basic: if want { true } else { old.basic }, depth: want, bars: old.bars }
         } else {
-            SubKind { basic: if depth { old.basic } else { false }, depth: if !depth { old.depth } else { false } }
+            SubKind { basic: want, depth: old.depth, bars: old.bars }
         };
+        self.apply_sub_kind(&code, market, old, new).await
+    }
+
+    async fn modify_bars(&self, symbol: &str, want: bool) -> Result<MoomooStreamSnapshot, String> {
+        let (market, code) = normalize_security(symbol).map_err(|e| e.to_string())?;
+        let old = self.current_sub_kind(&code).await;
+        let new = SubKind { basic: old.basic || want, depth: old.depth, bars: want };
+        self.apply_sub_kind(&code, market, old, new).await
+    }
+
+    async fn apply_sub_kind(&self, code: &str, market: i64, old: SubKind, new: SubKind) -> Result<MoomooStreamSnapshot, String> {
         if new == old {
             return Ok(self.snapshot().await);
         }
         {
             let mut sh = self.shared.lock().await;
-            sh.subscribed.insert(code.clone(), new);
+            sh.subscribed.insert(code.to_string(), new);
         }
         let old_types = sub_types_of(old);
         let new_types = sub_types_of(new);
         let to_add: Vec<i64> = new_types.iter().copied().filter(|t| !old_types.contains(t)).collect();
         let to_remove: Vec<i64> = old_types.iter().copied().filter(|t| !new_types.contains(t)).collect();
         if !to_add.is_empty() {
-            if let Err(e) = self.request_sub(&[(market, code.clone())], &to_add, true).await {
+            if let Err(e) = self.request_sub(&[(market, code.to_string())], &to_add, true).await {
                 {
                     let mut sh = self.shared.lock().await;
-                    sh.subscribed.insert(code.clone(), old);
+                    sh.subscribed.insert(code.to_string(), old);
                 }
                 return Err(e);
             }
             if new.basic {
-                self.warm_basic(&code).await;
+                self.warm_basic(code).await;
             }
         }
         if !to_remove.is_empty() {
-            let _ = self.request_sub(&[(market, code.clone())], &to_remove, false).await;
+            let _ = self.request_sub(&[(market, code.to_string())], &to_remove, false).await;
         }
         self.emit_state().await;
         Ok(self.snapshot().await)
@@ -290,7 +381,7 @@ impl Client {
 
     async fn current_sub_kind(&self, code: &str) -> SubKind {
         let sh = self.shared.lock().await;
-        sh.subscribed.get(code).copied().unwrap_or(SubKind { basic: false, depth: false })
+        sh.subscribed.get(code).copied().unwrap_or(SubKind { basic: false, depth: false, bars: false })
     }
 
     async fn request_sub(&self, securities: &[(i64, String)], sub_types: &[i64], is_sub: bool) -> Result<RawResponse, String> {
@@ -509,21 +600,17 @@ impl Client {
             proto_id::QOT_UPDATE_TICKER => {
                 if let Ok(s2c) = parse_ticker_s2c(&frame.body) {
                     let code = security_symbol(&s2c.security);
-                    let mut price = 0.0;
-                    let mut size = 0i64;
-                    let mut cond = None;
-                    let mut ts = activity;
-                    for t in s2c.tickers {
-                        if t.price > 0.0 {
-                            price = t.price;
-                            size = t.volume;
-                            cond = ticker_type_name(t.ticker_type).map(|s| s.to_string());
-                            if t.timestamp > 0.0 {
-                                ts = (t.timestamp * 1000.0) as i64;
-                            }
-                        }
+                    // A ticker push is a BATCH of prints. Every entry with a real price
+                    // is its own Time & Sales print (own size/timestamp/condition/dir).
+                    // The quote cell advances to the LAST real print (newest), while
+                    // T&S emits every print — never collapsing the batch to one.
+                    let prints = ticker_prints(&code, &s2c.tickers, activity);
+                    let mut last_cell: Option<(f64, i64, i64)> = None;
+                    for (t, trade) in prints {
+                        last_cell = Some((t.price, t.volume, trade.timestamp_ms));
+                        let _ = self.app.emit("moomoo:trade", trade);
                     }
-                    if price > 0.0 {
+                    if let Some((price, size, ts)) = last_cell {
                         {
                             let mut sh = self.shared.lock().await;
                             let cell = sh.quote_cells.entry(code.clone()).or_default();
@@ -535,7 +622,6 @@ impl Client {
                                 sh.quote_right = "LV1".to_string();
                             }
                         }
-                        let _ = self.app.emit("moomoo:trade", MoomooTrade { symbol: code.clone(), price, size, exchange: None, condition: cond, timestamp_ms: ts });
                         self.emit_quote_if_ready(code).await;
                     }
                     self.emit_state().await;
@@ -544,29 +630,49 @@ impl Client {
             proto_id::QOT_UPDATE_ORDER_BOOK => {
                 if let Ok(s2c) = parse_order_book_s2c(&frame.body) {
                     let code = security_symbol(&s2c.security);
-                    {
+                    let timestamp = if s2c.svr_recv_time_timestamp > 0.0 {
+                        (s2c.svr_recv_time_timestamp * 1000.0) as i64
+                    } else {
+                        activity
+                    };
+// ORDER_BOOK pushes are INCREMENTAL: merge the changed levels into
+                    // the maintained per-symbol book (volume 0 = level drained → remove),
+                    // then emit a FULL coherent book — never the partial push subset.
+                    let (asks, bids, best_ask, best_bid) = {
                         let mut sh = self.shared.lock().await;
                         sh.has_realtime = true;
                         sh.quote_right = "LV2".to_string();
                         sh.order_book_capable = true;
-                        if let Some(b) = s2c.bids.first() {
-                            if b.price > 0.0 {
-                                let cell = sh.quote_cells.entry(code.clone()).or_default();
-                                cell.bid = b.price;
-                                cell.bid_size = b.volume;
-                            }
-                        }
-                        if let Some(a) = s2c.asks.first() {
-                            if a.price > 0.0 {
-                                let cell = sh.quote_cells.entry(code.clone()).or_default();
-                                cell.ask = a.price;
-                                cell.ask_size = a.volume;
-                            }
-                        }
+                        let book = sh.orderbooks.entry(code.clone()).or_default();
+                        book.updated_at = timestamp;
+                        merge_order_book_update(book, &s2c.asks, &s2c.bids);
+                        let best_ask = book.asks.iter().next().map(|(_, r)| (r.price, r.volume));
+                        let best_bid = book.bids.iter().next_back().map(|(_, r)| (r.price, r.volume));
+                        let asks: Vec<MoomooOrderBookLevel> = book
+                            .asks
+                            .iter()
+                            .take(SLICE_BOOK_MAX)
+                            .map(|(_, r)| MoomooOrderBookLevel { price: r.price, size: r.volume, order_count: Some(r.order_count), exchange: None })
+                            .collect();
+                        let bids: Vec<MoomooOrderBookLevel> = book
+                            .bids
+                            .iter()
+                            .rev()
+                            .take(SLICE_BOOK_MAX)
+                            .map(|(_, r)| MoomooOrderBookLevel { price: r.price, size: r.volume, order_count: Some(r.order_count), exchange: None })
+                            .collect();
+                        (asks, bids, best_ask, best_bid)
+                    };
+                    // Best ask = lowest ask; best bid = highest bid. Keep the Level 1
+                    // quote cells in lock-step with the real book.
+                    if let (Some((a, asz)), Some((b, bsz))) = (best_ask, best_bid) {
+                        let mut sh = self.shared.lock().await;
+                        let cell = sh.quote_cells.entry(code.clone()).or_default();
+                        cell.ask = a;
+                        cell.ask_size = asz;
+                        cell.bid = b;
+                        cell.bid_size = bsz;
                     }
-                    let asks: Vec<MoomooOrderBookLevel> = s2c.asks.iter().map(|a| MoomooOrderBookLevel { price: a.price, size: a.volume, order_count: Some(a.order_count), exchange: None }).collect();
-                    let bids: Vec<MoomooOrderBookLevel> = s2c.bids.iter().map(|b| MoomooOrderBookLevel { price: b.price, size: b.volume, order_count: Some(b.order_count), exchange: None }).collect();
-                    let timestamp = if s2c.svr_recv_time_timestamp > 0.0 { (s2c.svr_recv_time_timestamp * 1000.0) as i64 } else { activity };
                     let _ = self.app.emit("moomoo:depth", MoomooLevel2Depth { symbol: code.clone(), bids, asks, timestamp, source: "Moomoo/OpenD".to_string() });
                     self.emit_quote_if_ready(code).await;
                     self.emit_state().await;
@@ -674,20 +780,197 @@ impl Client {
         let sec = Security { market: market::US, code: code.clone() };
         let end = chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string();
         let begin = "2024-01-01 00:00:00".to_string();
-        let one = match self.history_kl(&sec, kl_type::_1_MIN, &begin, &end, 800).await {
-            Ok(v) => v,
-            Err(_) => self.recent_kl(&sec, kl_type::_1_MIN, 320).await.unwrap_or_default(),
+
+        // OpenD gates QOT_GET_KL on a matching KL subscription ("please subscribe to
+        // KL_1Min/KL_5Min/KL_Day data first"). Subscribe the KL sub_types before any
+        // 1m/5m/D request so GetRealtimeKL (recent_kl) is admitted and QOT_UPDATE_KL
+        // pushes begin streaming. Best-effort: history_kl still works without it.
+        match self.subscribe_bars(&code).await {
+            Ok(snap) => eprintln!(
+                "[paper-party body] bars_subscribe sym={} OK subscribed_symbols={:?}",
+                code, snap.subscribed_symbols
+            ),
+            Err(e) => eprintln!("[paper-party body] bars_subscribe sym={} ERR {}", code, e),
+        }
+
+        // 1m: real RequestHistoryKL over a recent window, then merge same-ts-dedupe with
+        // the subscription-cache KL (GetKL). Timestamp collisions: later cache bar wins.
+        let mut errors: Vec<MoomooBarError> = Vec::new();
+        let one = match self.history_kl_1m(&sec, &end).await {
+            Ok(hist) => {
+                let live = self.recent_kl(&sec, kl_type::_1_MIN, 400).await.unwrap_or_default();
+                let merged = merge_kl_bars(hist, live, 800);
+                if merged.is_empty() {
+                    errors.push(MoomooBarError {
+                        timeframe: "1m".to_string(),
+                        detail: "1m RequestHistoryKL window produced no usable bars".to_string(),
+                    });
+                }
+                merged
+            }
+            Err(e) => {
+                eprintln!("[paper-party body] 1m history ERR {e} -> fallback recent_kl KL_1Min");
+                match self.recent_kl(&sec, kl_type::_1_MIN, 800).await {
+                    Ok(fallback) => {
+                        if fallback.is_empty() {
+                            errors.push(MoomooBarError {
+                                timeframe: "1m".to_string(),
+                                detail: format!("1m RequestHistoryKL failed: {e}; GetKL fallback empty"),
+                            });
+                        }
+                        fallback
+                    }
+                    Err(fe) => {
+                        errors.push(MoomooBarError {
+                            timeframe: "1m".to_string(),
+                            detail: format!("1m RequestHistoryKL failed: {e}; GetKL fallback failed: {fe}"),
+                        });
+                        Vec::new()
+                    }
+                }
+            }
         };
         let five = match self.history_kl(&sec, kl_type::_5_MIN, &begin, &end, 780).await {
             Ok(v) => v,
-            Err(_) => self.recent_kl(&sec, kl_type::_5_MIN, 312).await.unwrap_or_default(),
+            Err(e) => {
+                eprintln!("[paper-party body] 5m history ERR {e} -> fallback recent_kl KL_5Min");
+                match self.recent_kl(&sec, kl_type::_5_MIN, 312).await {
+                    Ok(fallback) => {
+                        if fallback.is_empty() {
+                            errors.push(MoomooBarError {
+                                timeframe: "5m".to_string(),
+                                detail: format!("5m RequestHistoryKL failed: {e}; GetKL fallback empty"),
+                            });
+                        }
+                        fallback
+                    }
+                    Err(fe) => {
+                        errors.push(MoomooBarError {
+                            timeframe: "5m".to_string(),
+                            detail: format!("5m RequestHistoryKL failed: {e}; GetKL fallback failed: {fe}"),
+                        });
+                        Vec::new()
+                    }
+                }
+            }
         };
-        Ok(MoomooBarBootstrap { symbol: code.clone(), one_minute_bars: one, five_minute_bars: five })
+        let daily = match self.history_kl(&sec, kl_type::DAY, &begin, &end, 1_000).await {
+            Ok(v) => v,
+            Err(e) => {
+                eprintln!("[paper-party body] D history ERR {e} -> fallback recent_kl KL_Day");
+                match self.recent_kl(&sec, kl_type::DAY, 90).await {
+                    Ok(fallback) => {
+                        if fallback.is_empty() {
+                            errors.push(MoomooBarError {
+                                timeframe: "D".to_string(),
+                                detail: format!("D RequestHistoryKL failed: {e}; GetKL fallback empty"),
+                            });
+                        }
+                        fallback
+                    }
+                    Err(fe) => {
+                        errors.push(MoomooBarError {
+                            timeframe: "D".to_string(),
+                            detail: format!("D RequestHistoryKL failed: {e}; GetKL fallback failed: {fe}"),
+                        });
+                        Vec::new()
+                    }
+                }
+            }
+        };
+        Ok(MoomooBarBootstrap { symbol: code.clone(), one_minute_bars: one, five_minute_bars: five, daily_bars: daily, errors })
+    }
+
+    /// Real 1m K-line history via RequestHistoryKL over a recent (lightweight) window.
+    /// Walks forward time-page-by-time-page (begin = latest bar ts + 1min) until the
+    /// window is exhausted or the current max is reached; keeps the LATEST bars.
+    async fn history_kl_1m(&self, sec: &Security, end: &str) -> Result<Vec<MoomooBar>, String> {
+        let max: i64 = 800;
+        let begin = (chrono::Utc::now() - chrono::Duration::days(10))
+            .format("%Y-%m-%d %H:%M:%S")
+            .to_string();
+        let mut cursor = begin;
+        let mut all: Vec<MoomooBar> = Vec::new();
+        let mut pages = 0;
+        loop {
+            pages += 1;
+            let body = encode_request_history_kl(sec, kl_type::_1_MIN, &cursor, end, max);
+            let env = self.rpc(proto_id::QOT_REQUEST_HISTORY_KL, body).await.map_err(|e| e.to_string())?;
+            let raw_ret_type = env.ret_type;
+            let raw_err_code = env.err_code;
+            let raw_ret_msg = env.ret_msg.clone();
+            let raw_body_len = env.s2c.as_ref().map(|b| b.len()).unwrap_or(0);
+            let probe = env.s2c.as_deref().map(parse_kl_s2c);
+            let probe_report = match &probe {
+                Some(Ok(parsed)) => format!("BYPA_SS_DECODE=OK KL_COUNT={} NEXT_KL={:?}", parsed.kls.len(), parsed.next_kl_time.as_deref().map(|s| format!("{} bytes", s.len()))),
+                Some(Err(e)) => {
+                    let hex = env.s2c.as_deref().map(|b| {
+                        let n = b.len().min(96);
+                        b[..n].iter().map(|x| format!("{x:02X}")).collect::<Vec<_>>().join(" ")
+                    }).unwrap_or_default();
+                    format!("BYPA_SS_DECODE=ERR {} HEX={}", e, hex)
+                }
+                None => "BYPA_SS_DECODE=NO_BODY".to_string(),
+            };
+            eprintln!("[paper-party body] history_kl_1m sym={} page={} cursor={} reqlines={} ret={} err={} msg={:?} body_len={} {}", sec.code, pages, cursor, max, raw_ret_type, raw_err_code, raw_ret_msg, raw_body_len, probe_report);
+            if raw_ret_type != 0 {
+                let msg = if !raw_ret_msg.is_empty() {
+                    raw_ret_msg.clone()
+                } else if raw_err_code != 0 {
+                    format!("Moomoo error code {}", raw_err_code)
+                } else {
+                    format!("Moomoo error code {}", raw_ret_type)
+                };
+                return Err(format!("GetHistoryKL 1m ret={} msg={msg}", raw_ret_type));
+            }
+            let s2c = env.s2c.as_deref().ok_or_else(|| format!("GetHistoryKL 1m empty payload (ret={} msg={:?})", raw_ret_type, raw_ret_msg))?;
+            let parsed = parse_kl_s2c(s2c).map_err(|e| e.to_string())?;
+            let got = to_bars(sec, kl_type::_1_MIN, parsed.kls.clone());
+            let got_n = got.len();
+            all.extend(got);
+            all.sort_by_key(|b| b.timestamp);
+            all.dedup_by_key(|b| b.timestamp);
+            // RequestHistoryKL ascends from the window start; page the newest+1min
+            // forward until the range is exhausted, then keep the LATEST bars.
+            let newest = all.iter().map(|b| b.timestamp).max().unwrap_or(0);
+            if newest == 0 || got_n == 0 {
+                break;
+            }
+            cursor = (chrono::DateTime::from_timestamp_millis(newest + 60_000).unwrap_or(chrono::Utc::now()))
+                .format("%Y-%m-%d %H:%M:%S")
+                .to_string();
+            if pages >= 12 || all.len() > max as usize * 3 {
+                break;
+            }
+        }
+        // Walked window from its start; keep the LATEST bars.
+        if all.len() > max as usize {
+            all = all[all.len() - max as usize..].to_vec();
+        }
+        Ok(all)
     }
 
     async fn history_kl(&self, sec: &Security, kl_type: i64, begin: &str, end: &str, max: i64) -> Result<Vec<MoomooBar>, String> {
         let body = encode_request_history_kl(sec, kl_type, begin, end, max);
         let env = self.rpc(proto_id::QOT_REQUEST_HISTORY_KL, body).await.map_err(|e| e.to_string())?;
+        let raw_ret_type = env.ret_type;
+        let raw_err_code = env.err_code;
+        let raw_ret_msg = env.ret_msg.clone();
+        let raw_body_len = env.s2c.as_ref().map(|b| b.len()).unwrap_or(0);
+        let probe = env.s2c.as_deref().map(parse_kl_s2c);
+        let probe_report = match &probe {
+            Some(Ok(parsed)) => format!("BYPA_SS_DECODE=OK KL_COUNT={}", parsed.kls.len()),
+            Some(Err(e)) => {
+                let hex = env.s2c.as_deref().map(|b| {
+                    let n = b.len().min(96);
+                    b[..n].iter().map(|x| format!("{x:02X}")).collect::<Vec<_>>().join(" ")
+                }).unwrap_or_default();
+                format!("BYPA_SS_DECODE=ERR {} HEX={}", e, hex)
+            }
+            None => "BYPA_SS_DECODE=NO_BODY".to_string(),
+        };
+        eprintln!("[paper-party body] history_kl sym={} reqlines={} ret={} err={} msg={:?} body_len={} {}", sec.code, max, raw_ret_type, raw_err_code, raw_ret_msg, raw_body_len, probe_report);
+        eprintln!("[paper-party history raw] history_kl s2c ret={} err={}", raw_ret_type, raw_err_code);
         let s2c = env.ok_s2c().map_err(|e| e.to_string())?;
         let parsed = parse_kl_s2c(s2c).map_err(|e| e.to_string())?;
         Ok(to_bars(sec, kl_type, parsed.kls))
@@ -696,6 +979,24 @@ impl Client {
     async fn recent_kl(&self, sec: &Security, kl_type: i64, num: i64) -> Result<Vec<MoomooBar>, String> {
         let body = encode_get_kl(sec, kl_type, num);
         let env = self.rpc(proto_id::QOT_GET_KL, body).await.map_err(|e| e.to_string())?;
+        let raw_ret_type = env.ret_type;
+        let raw_err_code = env.err_code;
+        let raw_ret_msg = env.ret_msg.clone();
+        let raw_body_len = env.s2c.as_ref().map(|b| b.len()).unwrap_or(0);
+        let probe = env.s2c.as_deref().map(parse_kl_s2c);
+        let probe_report = match &probe {
+            Some(Ok(parsed)) => format!("BYPA_SS_DECODE=OK KL_COUNT={}", parsed.kls.len()),
+            Some(Err(e)) => {
+                let hex = env.s2c.as_deref().map(|b| {
+                    let n = b.len().min(96);
+                    b[..n].iter().map(|x| format!("{x:02X}")).collect::<Vec<_>>().join(" ")
+                }).unwrap_or_default();
+                format!("BYPA_SS_DECODE=ERR {} HEX={}", e, hex)
+            }
+            None => "BYPA_SS_DECODE=NO_BODY".to_string(),
+        };
+        eprintln!("[paper-party body] recent_kl sym={} num={} ret={} err={} msg={:?} body_len={} {}", sec.code, num, raw_ret_type, raw_err_code, raw_ret_msg, raw_body_len, probe_report);
+        eprintln!("[paper-party history raw] recent_kl s2c ret={} err={}", raw_ret_type, raw_err_code);
         let s2c = env.ok_s2c().map_err(|e| e.to_string())?;
         let parsed = parse_kl_s2c(s2c).map_err(|e| e.to_string())?;
         Ok(to_bars(sec, kl_type, parsed.kls))
@@ -750,10 +1051,43 @@ fn sub_types_of(kind: SubKind) -> Vec<i64> {
         v.push(sub_type::BASIC);
         v.push(sub_type::TICKER);
     }
+    if kind.bars {
+        v.push(sub_type::KL_1_MIN);
+        v.push(sub_type::KL_5_MIN);
+        v.push(sub_type::KL_DAY);
+    }
     if kind.depth {
         v.push(sub_type::ORDER_BOOK);
     }
     v
+}
+
+/// Convert a `QOT_UPDATE_TICKER` batch into one `MoomooTrade` per REAL print,
+/// preserving each print's own size/timestamp/condition/direction. Zero-price entries
+/// are dropped (blank frames); the caller advances the L1 tape from the LAST kept
+/// print while fanning EVERY kept print out to Time & Sales.
+fn ticker_prints<'a>(code: &'a str, tickers: &'a [Ticker], activity: i64) -> Vec<(&'a Ticker, MoomooTrade)> {
+    tickers
+        .iter()
+        .filter(|t| t.price > 0.0)
+        .map(|t| {
+            let ts = if t.timestamp > 0.0 {
+                (t.timestamp * 1000.0) as i64
+            } else {
+                activity
+            };
+            let trade = MoomooTrade {
+                symbol: code.to_string(),
+                price: t.price,
+                size: t.volume,
+                exchange: None,
+                condition: ticker_type_name(t.ticker_type).map(|s| s.to_string()),
+                direction: if t.dir != 0 { Some(t.dir) } else { None },
+                timestamp_ms: ts,
+            };
+            (t, trade)
+        })
+        .collect()
 }
 
 fn to_bars(sec: &Security, kl_type_i: i64, kls: Vec<KLine>) -> Vec<MoomooBar> {
@@ -777,6 +1111,24 @@ fn to_bars(sec: &Security, kl_type_i: i64, kls: Vec<KLine>) -> Vec<MoomooBar> {
         .collect();
     bars.sort_by_key(|b| b.timestamp);
     bars
+}
+
+/// Merge a historical series with a live subscription-cache series; on timestamp
+/// collision the live (later, fresher) bar wins. Result sorted + capped at `max`.
+fn merge_kl_bars(mut hist: Vec<MoomooBar>, live: Vec<MoomooBar>, max: usize) -> Vec<MoomooBar> {
+    let mut by_ts: std::collections::BTreeMap<i64, MoomooBar> = std::collections::BTreeMap::new();
+    for bar in hist.drain(..) {
+        by_ts.insert(bar.timestamp, bar);
+    }
+    for bar in live {
+        by_ts.insert(bar.timestamp, bar);
+    }
+    let mut out: Vec<MoomooBar> = by_ts.into_values().collect();
+    if out.len() > max {
+        let skip = out.len() - max;
+        out = out[skip..].to_vec();
+    }
+    out
 }
 
 fn now_ms() -> i64 {
@@ -938,5 +1290,121 @@ impl Conn {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod order_book_tests {
+    use super::*;
+
+    fn level(price: f64, volume: i64, order_count: i32) -> OrderBook {
+        OrderBook { price, volume, order_count }
+    }
+
+    #[test]
+    fn merge_accumulates_a_full_book_from_incremental_updates() {
+        let mut book = OrderBookSession::default();
+        // Push 1: three ask levels + a best bid.
+        merge_order_book_update(
+            &mut book,
+            &[level(100.00, 500, 2), level(100.01, 300, 1), level(100.02, 900, 3)],
+            &[level(99.99, 800, 4)],
+        );
+        assert_eq!(book.asks.len(), 3);
+        assert_eq!(book.bids.len(), 1);
+        // Incremental update only touches the 100.01 level.
+        merge_order_book_update(&mut book, &[level(100.01, 350, 2)], &[]);
+        assert_eq!(book.asks.len(), 3, "unmentioned levels must be retained");
+        assert_eq!(book.asks.get(&book_key(100.01)).unwrap().volume, 350);
+        // New price level added later.
+        merge_order_book_update(&mut book, &[level(99.99, 1500, 5)], &[level(99.98, 200, 1)]);
+        assert_eq!(book.asks.len(), 4);
+        assert_eq!(book.bids.len(), 2);
+        // Best ask is the LOWEST price; best bid is the HIGHEST price.
+        let best_ask = book.asks.iter().next().map(|(_, r)| r.price).unwrap();
+        let best_bid = book.bids.iter().next_back().map(|(_, r)| r.price).unwrap();
+        assert_eq!(best_ask, 99.99);
+        assert_eq!(best_bid, 99.99);
+    }
+
+    #[test]
+    fn merge_removes_levels_when_volume_drains_to_zero() {
+        let mut book = OrderBookSession::default();
+        merge_order_book_update(
+            &mut book,
+            &[level(100.05, 1200, 6), level(100.10, 700, 2)],
+            &[level(99.95, 400, 1)],
+        );
+        // The best ask fills completely → the level must disappear from the book.
+        merge_order_book_update(&mut book, &[level(100.05, 0, 0)], &[]);
+        assert_eq!(book.asks.len(), 1);
+        assert!(book.asks.contains_key(&book_key(100.10)));
+        assert!(!book.asks.contains_key(&book_key(100.05)));
+        // The best bid also disappears.
+        merge_order_book_update(&mut book, &[], &[level(99.95, 0, 0)]);
+        assert!(book.bids.is_empty());
+    }
+
+    #[test]
+    fn merge_tolerates_float_wobble_for_the_same_level() {
+        let mut book = OrderBookSession::default();
+        merge_order_book_update(&mut book, &[level(123.4567, 100, 1)], &[]);
+        merge_order_book_update(&mut book, &[level(123.45673, 200, 1)], &[]);
+        assert_eq!(book.asks.len(), 1, "same price keyed identically despite float wobble");
+        assert_eq!(book.asks.get(&book_key(123.4567)).unwrap().volume, 200);
+        assert_eq!(book.asks.get(&book_key(123.45673)).unwrap().volume, 200);
+    }
+}
+
+#[cfg(test)]
+mod ticker_tests {
+    use super::*;
+
+    fn tkt(dir: i64, price: f64, volume: i64, ttype: i64, timestamp: f64) -> Ticker {
+        Ticker {
+            time: String::new(),
+            sequence: 0,
+            dir,
+            price,
+            volume,
+            ticker_type: ttype,
+            timestamp,
+        }
+    }
+
+    #[test]
+    fn ticker_batch_yields_one_print_per_real_entry() {
+        let ticks = [
+            tkt(1, 225.00, 100, 1, 1234.5),
+            tkt(2, 225.02, 350, 1, 1234.6),
+            // Blank/zero-price entries (closed-market frames) must be dropped.
+            tkt(0, 0.0, 0, 1, 0.0),
+        ];
+        let prints = ticker_prints("NVDA", &ticks, 999_000);
+        assert_eq!(prints.len(), 2, "zero-price entries are never printed");
+        assert_eq!(prints[0].1.price, 225.00);
+        assert_eq!(prints[0].1.size, 100);
+        assert_eq!(prints[0].1.direction, Some(1));
+        assert_eq!(prints[0].1.timestamp_ms, 1_234_500);
+        assert_eq!(prints[1].1.price, 225.02);
+        assert_eq!(prints[1].1.size, 350);
+        assert_eq!(prints[1].1.direction, Some(2));
+        assert_eq!(prints[1].1.timestamp_ms, 1_234_600);
+        assert!(prints[0].1.timestamp_ms != prints[1].1.timestamp_ms, "per-print timestamps preserved");
+    }
+
+    #[test]
+    fn ticker_absent_metadata_is_never_synthesized() {
+        let ticks = [tkt(0, 100.0, 50, 1, 1.0)];
+        let prints = ticker_prints("AAPL", &ticks, 999_000);
+        assert_eq!(prints.len(), 1);
+        assert_eq!(prints[0].1.direction, None, "no direction metadata means None, never invented");
+        assert_eq!(prints[0].1.condition.as_deref(), Some("Automatch"));
+        assert_eq!(prints[0].1.exchange, None);
+    }
+
+    #[test]
+    fn ticker_empty_batch_yields_no_prints() {
+        assert!(ticker_prints("TSLA", &[], 7).is_empty());
     }
 }

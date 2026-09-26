@@ -316,3 +316,79 @@ async fn live_opend_probe() {
 
     assert!(failures.is_empty(), "live probe failures: {failures:?}");
 }
+
+const MULTI_SYMBOLS: [&str; 8] = ["SOFI", "NVDA", "PLTR", "AMD", "AAPL", "MSFT", "TSLA", "META"];
+
+#[test]
+#[ignore = "developer-only live multi-symbol probe requiring a local signed-in Moomoo OpenD gateway on 127.0.0.1:11111"]
+fn multi_symbol_history_probe_live() {
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .expect("failed to build tokio runtime for multi-symbol probe");
+    rt.block_on(multi_symbol_history_probe());
+}
+
+async fn multi_symbol_history_probe() {
+    // Raw evidence for the SOFI historical-data failure: for every symbol print the
+    // production path per-request trace (ret/err/ret_msg/KL_COUNT/cursor via client.rs
+    // eprintln) plus normalized counts, first/last timestamps, and dup/zero timestamps.
+    let addr: std::net::SocketAddr = GATEWAY.parse().expect("static gateway address");
+    if std::net::TcpStream::connect_timeout(&addr, Duration::from_secs(2)).is_err() {
+        println!("[SKIP] OpenD gateway not reachable at {GATEWAY}. Start OpenD first; no code failure.");
+        return;
+    }
+    println!("[PROBE] OpenD symbol set: {:?}", MULTI_SYMBOLS);
+
+    let app = tauri::Builder::default()
+        .any_thread()
+        .build(tauri::generate_context!())
+        .expect("failed to build dev Tauri app for the multi-symbol probe");
+    let client = Client::new(app.handle().clone());
+    let snap = match client.connect().await {
+        Ok(s) => s,
+        Err(e) => {
+            println!("[SKIP] CONNECT failed: {e}");
+            return;
+        }
+    };
+    println!(
+        "[PROBE] CONNECTED state={} quote_right={} subscribed={:?}",
+        snap.state, snap.quote_right, snap.subscribed_symbols
+    );
+
+    for sym in MULTI_SYMBOLS {
+        println!("===== SYMBOL {sym} =====");
+        match client.get_snapshot(sym).await {
+            Ok(s) => println!(
+                "[SNAP] last_price={:?} daily_bar={} prev_daily={} last_quote={}",
+                s.last_trade_price, s.daily_bar.is_some(), s.prev_daily_bar.is_some(), s.last_quote.is_some()
+            ),
+            Err(e) => println!("[SNAP][ERR] {e}"),
+        }
+        match client.get_bars(sym).await {
+            Ok(b) => {
+                for (label, bars) in [("1m", &b.one_minute_bars), ("5m", &b.five_minute_bars), ("D", &b.daily_bars)] {
+                    let n = bars.len();
+                    let (f, l) = match (bars.first(), bars.last()) {
+                        (Some(f), Some(l)) => (utc(f.timestamp), utc(l.timestamp)),
+                        _ => ("<none>".to_string(), "<none>".to_string()),
+                    };
+                    let dup = bars.windows(2).filter(|w| w[0].timestamp == w[1].timestamp).count();
+                    let zts = bars.iter().filter(|x| x.timestamp <= 0).count();
+                    println!("[BARS] {label} count={n} first={f} last={l} dup_ts={dup} bad_ts={zts}");
+                    for b0 in bars.iter().take(2) {
+                        println!(
+                            "  {label} sample ts={} O={} H={} L={} C={} V={}",
+                            utc(b0.timestamp), b0.open, b0.high, b0.low, b0.close, b0.volume
+                        );
+                    }
+                }
+            }
+            Err(e) => println!("[BARS][ERR] {e}"),
+        }
+    }
+
+    let _ = client.disconnect().await;
+    println!("[PROBE] done");
+}

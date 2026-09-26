@@ -32,6 +32,8 @@ export type MarketDataStatusCallback = (status: MarketDataProviderStatus) => voi
 export interface CapabilityRouter {
   getPreferredProvider(capability: MarketDataCapability): MarketDataProvider | null;
   getProviders(): MarketDataProvider[];
+  /** Resolves a provider by its stable name (for override pinning), or undefined. */
+  get(name: string): MarketDataProvider | undefined;
 }
 
 export interface MarketDataProvider {

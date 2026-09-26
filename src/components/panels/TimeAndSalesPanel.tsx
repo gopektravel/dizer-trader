@@ -71,7 +71,7 @@ export const TimeAndSalesPanel: React.FC<TimeAndSalesPanelProps> = ({
                   <td className="tns-time">{formatTime(trade.timestamp)}</td>
                   <td className="tns-right tns-price">{formatPrice(trade.price)}</td>
                   <td className="tns-right tns-size">{trade.size.toLocaleString()}</td>
-                  <td className="tns-ex" title={trade.condition ? `Condition: ${trade.condition}` : undefined}>
+                  <td className="tns-ex" title={exTitle(trade)}>
                     {trade.exchange ?? '--'}
                   </td>
                 </tr>
@@ -108,4 +108,13 @@ function formatPrice(p: number): string {
   if (p >= 1000) return p.toFixed(0);
   if (p >= 100) return p.toFixed(2);
   return p.toFixed(3);
+}
+
+function exTitle(trade: MarketDataTrade): string | undefined {
+  const parts: string[] = [];
+  if (trade.condition) parts.push(`Condition: ${trade.condition}`);
+  if (trade.direction !== undefined && trade.direction !== null) {
+    parts.push(`Dir: ${trade.direction}`);
+  }
+  return parts.length > 0 ? parts.join(' · ') : undefined;
 }

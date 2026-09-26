@@ -45,6 +45,7 @@ import {
 
 import { invoke } from '@tauri-apps/api/core';
 import { listen, UnlistenFn } from '@tauri-apps/api/event';
+import { rtLog } from '../rtLog';
 
 interface AlpacaQuoteState {
   lastQuote: AlpacaQuote | null;
@@ -88,6 +89,8 @@ export class AlpacaMarketDataProvider implements MarketDataProvider {
   /** Seeded/streamed bars by symbol; keyed by timeframe. */
   private barsBySymbol = new Map<string, Partial<Record<Timeframe, CandleBar[]>>>();
   private daySnapshots = new Map<string, AlpacaSnapshot>();
+  /** Last logged subscribed-symbol signature (dedupes the CONNECTED state log). */
+  private lastLoggedSubscribed = '';
 
   public async connect(): Promise<void> {
     if (!isTauriRuntime()) {
@@ -235,23 +238,38 @@ export class AlpacaMarketDataProvider implements MarketDataProvider {
     const sym = symbol.trim().toUpperCase();
     if (!sym || !isTauriRuntime()) return [];
 
-    const bootstrap = await invoke<AlpacaBarBootstrap>('alpaca_get_bars', { symbol: sym }).catch(
-      (err) => {
-        console.warn(`[Alpaca Market Data] historical bars failed for ${sym}:`, this.errorMessage(err));
-        this.setStatus({ errorMessage: this.errorMessage(err) });
+    const bootstrap = await invoke<AlpacaBarBootstrap>('alpaca_get_bars', { symbol: sym })
+      .then((b) => {
+        rtLog(
+          'boundary-4.alpaca_request_ok',
+          `${sym} 1m=${b.oneMinuteBars.length} 5m=${b.fiveMinuteBars.length} D=${b.dailyBars.length}`
+        );
+        return b;
+      })
+      .catch((err) => {
+        const msg = this.errorMessage(err);
+        rtLog('boundary-4.alpaca_request_err', `${sym} ERR ${msg}`);
+        console.warn(`[Alpaca Market Data] historical bars failed for ${sym}:`, msg);
+        this.setStatus({ errorMessage: msg });
         return null;
-      }
-    );
+      });
     if (!bootstrap) return [];
 
     const oneMinute = bootstrap.oneMinuteBars.map(barToCandle);
     const fiveMinute = bootstrap.fiveMinuteBars.map(barToCandle);
-    this.barsBySymbol.set(sym, { '1m': oneMinute, '5m': fiveMinute });
-    // Honest timeframes: the free IEX bootstrap only offers 1m/5m. Never pretend the
+    const daily = bootstrap.dailyBars.map(barToCandle);
+    rtLog(
+      'boundary-6.alpaca_normalized',
+      `${sym} 1m=${oneMinute.length} 5m=${fiveMinute.length} D=${daily.length}`
+    );
+    this.barsBySymbol.set(sym, { '1m': oneMinute, '5m': fiveMinute, D: daily });
+    // Honest timeframes: the free IEX bootstrap offers 1m/5m/D. Never pretend the
     // provider can backfill other timeframes (10m/15m/1h require later aggregation).
     let result: CandleBar[];
     if (timeframe === '5m') {
       result = fiveMinute;
+    } else if (timeframe === 'D') {
+      result = daily;
     } else if (timeframe === '1m') {
       result = oneMinute;
     } else {
@@ -271,8 +289,8 @@ export class AlpacaMarketDataProvider implements MarketDataProvider {
     const snapshot = cached ?? (await this.getSnapshot(sym));
     if (!snapshot) return null;
     return {
-      dailyBar: snapshot.dailyBar ? (snapshot.dailyBar as CandleBar) : null,
-      prevDailyBar: snapshot.prevDailyBar ? (snapshot.prevDailyBar as CandleBar) : null,
+      dailyBar: snapshot.dailyBar ? barToCandle(snapshot.dailyBar) : null,
+      prevDailyBar: snapshot.prevDailyBar ? barToCandle(snapshot.prevDailyBar) : null,
     };
   }
 
@@ -296,7 +314,13 @@ export class AlpacaMarketDataProvider implements MarketDataProvider {
     this.daySnapshots.set(sym, snapshot);
     if (snapshot.dailyBar) {
       const series = this.barsBySymbol.get(sym) || {};
-      series['D'] = [snapshot.dailyBar as CandleBar];
+      const existing = series['D'] || [];
+      const dailyBar = barToCandle(snapshot.dailyBar);
+      if (!existing.some((b) => b.timestamp === dailyBar.timestamp)) {
+        series['D'] = [...existing, dailyBar]
+          .sort((a, b) => a.timestamp - b.timestamp)
+          .slice(-400);
+      }
       this.barsBySymbol.set(sym, series);
     }
     const state = this.quoteStates.get(sym) || { ...EMPTY_QUOTE_STATE };
@@ -305,11 +329,10 @@ export class AlpacaMarketDataProvider implements MarketDataProvider {
     }
     if (snapshot.lastTradePrice !== null) {
       state.lastTradePrice = snapshot.lastTradePrice;
-      state.lastTradeSize = snapshot.lastQuote?.askSize ?? 0;
-      this.quoteStates.set(sym, state);
-    } else {
-      this.quoteStates.set(sym, state);
+      // Real share size of the latest REST trade — never substituted with the ask size.
+      state.lastTradeSize = snapshot.lastTradeSize ?? 0;
     }
+    this.quoteStates.set(sym, state);
     this.emitComposedQuote(sym, state, snapshot);
     return snapshot;
   }
@@ -367,6 +390,11 @@ export class AlpacaMarketDataProvider implements MarketDataProvider {
 
   private applyStreamSnapshot(snapshot: AlpacaStreamSnapshot): void {
     this.streamSnapshot = snapshot;
+    const sig = (snapshot.subscribedSymbols ?? []).join(',');
+    if (snapshot.state === 'CONNECTED' && sig !== this.lastLoggedSubscribed) {
+      this.lastLoggedSubscribed = sig;
+      rtLog('boundary-live.alpaca_state', `CONNECTED subscribed=[${sig || 'none'}]`);
+    }
     const connected = snapshot.state === 'CONNECTED' || snapshot.state === 'CONNECTING';
     const dataQuality = snapshot.state === 'CONNECTED' ? 'REALTIME' : 'DISCONNECTED';
     let errorMessage: string | undefined;
@@ -462,6 +490,7 @@ export class AlpacaMarketDataProvider implements MarketDataProvider {
       changeAmount,
       changePercent,
       timestamp: quote.timestampMs,
+      source: 'Alpaca',
     };
     this.quoteListeners.forEach((listener) => listener(composed));
   }
@@ -488,5 +517,17 @@ export class AlpacaMarketDataProvider implements MarketDataProvider {
 }
 
 function barToCandle(bar: AlpacaBar): CandleBar {
-  return bar as CandleBar;
+  return {
+    symbol: bar.symbol,
+    timeframe: bar.timeframe,
+    timestamp: bar.timestamp,
+    open: bar.open,
+    high: bar.high,
+    low: bar.low,
+    close: bar.close,
+    volume: bar.volume,
+    vwap: bar.vwap ?? undefined,
+    tradeCount: bar.tradeCount ?? undefined,
+    source: 'Alpaca',
+  };
 }

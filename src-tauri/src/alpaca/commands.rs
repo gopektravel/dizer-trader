@@ -193,10 +193,36 @@ pub async fn alpaca_get_bars(
         .collect();
     let five_minute_bars = five_minute_bars_from_one_minute(&one_minute_bars);
 
+    // Daily REST history for real long-term DAILY-chart context (best-effort; a plan/feed
+    // that cannot supply it leaves daily_bars empty — never invented).
+    let start_daily = utc_rfc3339(now_ms - 365 * 24 * 3600 * 1000);
+    let daily_bars: Vec<super::models::AppBar> = client
+        .get_bars(&sym, "1Day", &start_daily, &end_iso, 365)
+        .await
+        .map(|bars| bars.iter().filter_map(|bar| bar.to_app(&sym, "D")).collect())
+        .unwrap_or_default();
+
+    let first_1m = one_minute_bars.first().map(|b| b.timestamp);
+    let last_1m = one_minute_bars.last().map(|b| b.timestamp);
+    let first_d = daily_bars.first().map(|b| b.timestamp);
+    let last_d = daily_bars.last().map(|b| b.timestamp);
+    eprintln!(
+        "[runtime] alpaca_get_bars {} 1m={} 5m={} D={} | 1m f/l={:?}/{:?} D f/l={:?}/{:?}",
+        sym,
+        one_minute_bars.len(),
+        five_minute_bars.len(),
+        daily_bars.len(),
+        first_1m,
+        last_1m,
+        first_d,
+        last_d
+    );
+
     Ok(BarBootstrap {
         symbol: sym,
         one_minute_bars,
         five_minute_bars,
+        daily_bars,
     })
 }
 
@@ -226,6 +252,7 @@ pub async fn alpaca_get_snapshot(
             .latest_trade
             .as_ref()
             .and_then(|t| super::models::parse_rfc3339_ms(&t.timestamp)),
+        last_trade_size: response.latest_trade.as_ref().map(|t| t.size),
         last_quote: response.latest_quote.as_ref().and_then(|q| q.to_app(&feed)),
         minute_bar: response
             .minute_bar

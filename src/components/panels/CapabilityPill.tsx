@@ -18,8 +18,10 @@ const PILL_STYLES: Record<string, { fg: string; border: string; bg: string }> = 
   DELAYED: { fg: '#f59e0b', border: 'rgba(245,158,11,0.45)', bg: 'rgba(245,158,11,0.1)' },
   STALE: { fg: '#f59e0b', border: 'rgba(245,158,11,0.45)', bg: 'rgba(245,158,11,0.1)' },
   UNAVAILABLE: { fg: 'var(--color-red)', border: 'rgba(255,59,48,0.4)', bg: 'rgba(255,59,48,0.1)' },
+  ERROR: { fg: 'var(--color-red)', border: 'rgba(255,59,48,0.55)', bg: 'rgba(255,59,48,0.16)' },
   WAITING: { fg: 'var(--text-muted)', border: 'var(--border-mid)', bg: 'var(--bg-subpanel)' },
   LOADING: { fg: 'var(--color-cyan)', border: 'rgba(56,189,248,0.4)', bg: 'rgba(56,189,248,0.08)' },
+  NODATA: { fg: 'var(--color-paper)', border: 'rgba(245,158,11,0.35)', bg: 'rgba(245,158,11,0.08)' },
 };
 
 export const CapabilityPill: React.FC<CapabilityPillProps> = ({ item }) => {
@@ -64,11 +66,38 @@ function resolvePill(item: CapabilitySupply | null): {
       title: item.note ?? `Supplier '${supplier}' cannot deliver right now.`,
     };
   }
+  // A REQUEST for this capability FAILED (provider/protocol/request/pagination)
+  // and delivered nothing. This is ERROR, never NO DATA — an honest empty result
+  // (emptyResolved) is a successful delivery of zero bars, which is different.
+  if (item.errorMessage) {
+    return {
+      kind: 'ERROR',
+      label: `ERROR`,
+      title: item.errorMessage,
+    };
+  }
   if (item.stale) {
     return {
       kind: 'STALE',
       label: `STALE`,
       title: `Supplier '${supplier}' connected but no data within the staleness window.`,
+    };
+  }
+  // The provider positively resolved this with NO delivery (e.g. valid symbol lacking
+  // entitlement). Honest NO DATA beats an infinite "LOADING".
+  if (item.emptyResolved) {
+    return {
+      kind: 'NODATA',
+      label: 'NO DATA',
+      title: item.note ?? `${item.capability} resolved with no data delivered for this symbol.`,
+    };
+  }
+  // Connected + subscribed, but NO data observed yet — LIVE would be a lie.
+  if (item.lastDataAtMs === undefined) {
+    return {
+      kind: 'LOADING',
+      label: `CONNECTED`,
+      title: `${item.capability} subscribed via '${supplier}' — awaiting the first genuine data delivery.`,
     };
   }
   if (item.quality === 'REALTIME') {

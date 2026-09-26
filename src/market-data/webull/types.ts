@@ -75,4 +75,25 @@ export interface WebullBarBootstrap {
   symbol: string;
   oneMinuteBars: WebullBar[];
   fiveMinuteBars: WebullBar[];
+  dailyBars: WebullBar[];
+}
+
+/**
+ * Day-context snapshot (`webull_get_snapshot`). OHLC/volume/change are the REAL provider
+ * values, and `lastQuote` carries the genuine bid/ask/last so the closed-market Level 1
+ * tape can be seeded from REST instead of waiting (forever, outside a session) on a live
+ * MQTT push. Fields come from the backend exactly as supplied — no derivation or invention.
+ */
+export interface WebullSnapshot {
+  symbol: string;
+  lastTradePrice: number | null;
+  lastTradeTimeMs: number | null;
+  lastQuote: WebullQuote | null;
+  open: number | null;
+  high: number | null;
+  low: number | null;
+  previousClose: number | null;
+  volume: number | null;
+  change: number | null;
+  changeRatio: number | null;
 }

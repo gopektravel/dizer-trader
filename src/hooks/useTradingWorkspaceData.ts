@@ -5,23 +5,27 @@
  * normalized view for the workspace canvases (L1 tape, DAILY | 10M | 1M charts,
  * T&S, DOM) for the currently DISPLAYED symbol.
  *
- * M6 contract — display selection is DECOUPLED from monitoring:
- *  - `setSymbol(symbol)` is a PURE display retarget: it calls `manager.selectSymbol`
- *    only. It never subscribes or unsubscribes background data, so switching the
- *    displayed ticker cannot perturb other watched symbols' subscriptions.
+ * M6 contract — SELECTED vs MONITORED remain DECOUPLED:
+ *  - `setSymbol(symbol)` retargets the DISPLAY and ACTIVATES the symbol's data via
+ *    `manager.activateSelection` (watch + seed Daily/1m + L1/live) so ANY typed ticker
+ *    loads generically. It NEVER marks the symbol MONITORED and it never disturbs other
+ *    watched symbols — monitoring remains an explicit user choice in the Ticker Universe.
+ *    The previous display-only selection is released when selection moves on.
  *  - Background monitoring is owned by the ticker universe: the Terminal layer keeps
- *    `manager.synchronizeWatchedSymbols(universe.getMonitoredSymbols())` in sync.
+ *    `manager.synchronizeWatchedSymbols(universe.getMonitoredSymbols())` in sync; the
+ *    display-activated symbol is preserved across those reconciles.
  *  - ALL market-data state lives in the manager's per-symbol buffers. The hook only
  *    reads getters and mirrors events; it owns no pipelines, so the manager stays
  *    accessible to the future automation/strategy engine for every monitored ticker.
  *  - Data is never fabricated. The 10-minute series is derived from REAL 1m bars via
- *    the pure `aggregateTo10m`. Symbols that are not watched/connected honestly render
- *    UNAVAILABLE/NO DATA (per-pane state, decided in the workspace).
+ *    the pure `aggregateTo10m`. A symbol whose provider resolved with NO data honestly
+ *    renders NO DATA (per-pane state, decided in the workspace) — never LOADING forever.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MarketDataSubscriptionManager } from '../market-data/MarketDataSubscriptionManager';
 import { aggregateTo10m } from '../market-data/barAggregation';
+import { rtLog } from '../market-data/rtLog';
 import type {
   CandleBar,
   CapabilitySupply,
@@ -55,6 +59,7 @@ export function useTradingWorkspaceData(
 
   const mountedRef = useRef(true);
   const symbolRef = useRef('');
+  const countsRef = useRef('');
   const managerRef = useRef(manager);
   managerRef.current = manager;
 
@@ -68,17 +73,25 @@ export function useTradingWorkspaceData(
     setOneMinuteBars(mgr.getBarSeries(sym, '1m'));
     setTrades(mgr.getTradePrints(sym));
     setDepth(mgr.getLatestDepth(sym));
+    const daily = mgr.getDailyBars(sym).length;
+    const one = mgr.getBarSeries(sym, '1m').length;
+    const key = `${daily}/${one}`;
+    if (sym && key !== countsRef.current) {
+      countsRef.current = key;
+      rtLog('boundary-8.chart_input', `${sym} daily=${daily} 1m=${one}`);
+    }
   }, []);
 
   /**
-   * PURE display retarget (M6): selects a symbol for the charts/tape/DOM. Nothing is
-   * watched, unwatched, or reseeded here — that is the universe's job.
+   * DISPLAY activation (generic arbitrary-ticker entry): retargets the workspace AND
+   * activates the symbol's data (watch + seed Daily/1m + L1/live) through the manager —
+   * WITHOUT marking it MONITORED. Monitoring stays an explicit universe choice.
    */
   const setSymbol = useCallback(
     (raw: string) => {
       const sym = raw.trim().toUpperCase();
       symbolRef.current = sym;
-      managerRef.current.selectSymbol(sym);
+      void managerRef.current.activateSelection(raw);
       setSymbolState(sym);
       refreshSymbol();
     },

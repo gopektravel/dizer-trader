@@ -32,6 +32,9 @@ pub mod sub_type {
     pub const BASIC: i64 = 1;
     pub const ORDER_BOOK: i64 = 2;
     pub const TICKER: i64 = 4;
+    pub const KL_DAY: i64 = 6;
+    pub const KL_5_MIN: i64 = 7;
+    pub const KL_1_MIN: i64 = 11;
 }
 
 pub mod kl_type {
@@ -112,35 +115,30 @@ impl Sha1 {
     pub fn update(&mut self, mut input: &[u8]) {
         self.bits += (input.len() as u64).wrapping_mul(8);
         while !input.is_empty() {
+            let take = 64usize.saturating_sub(self.data_len).min(input.len());
+            self.data[self.data_len..self.data_len + take].copy_from_slice(&input[..take]);
+            self.data_len += take;
+            input = &input[take..];
             if self.data_len == 64 {
                 let block = self.data;
                 self.block(block);
                 self.data_len = 0;
             }
-            let take = 64usize.saturating_sub(self.data_len).min(input.len());
-            self.data[self.data_len..self.data_len + take].copy_from_slice(&input[..take]);
-            self.data_len += take;
-            input = &input[take..];
         }
     }
 
     pub fn digest(mut self) -> [u8; 20] {
-        let mut tail = [0u8; 128];
-        tail[0] = 0x80;
-        let block_len = self.data_len;
-        if block_len > 56 {
-            tail[56..64].copy_from_slice(&(self.bits as u64).to_be_bytes());
-            self.update(&tail[..64]);
-            self.block(self.data);
-            self.data_len = 0;
+        let bit_len = self.bits;
+        let mut final_block = [0u8; 64];
+        let pos = self.data_len;
+        final_block[..pos].copy_from_slice(&self.data[..pos]);
+        final_block[pos] = 0x80;
+        if pos > 56 {
+            self.block(final_block);
+            final_block = [0u8; 64];
         }
-
-        if block_len <= 56 {
-            self.data[block_len] = 0x80;
-            self.data[56..64].copy_from_slice(&(self.bits as u64).to_be_bytes());
-            let block = self.data;
-            self.block(block);
-        }
+        final_block[56..64].copy_from_slice(&bit_len.to_be_bytes());
+        self.block(final_block);
 
         let mut out = [0u8; 20];
         for (i, word) in self.state.iter().enumerate() {
@@ -871,6 +869,8 @@ pub struct KlS2C {
     pub security: Security,
     pub kl_type: i64,
     pub kls: Vec<KLine>,
+    /// Pagination cursor returned by RequestHistoryKL (field 3 nextKLTime).
+    pub next_kl_time: Option<String>,
 }
 
 pub fn parse_kl_s2c(s2c: &[u8]) -> Result<KlS2C, WireError> {
@@ -886,6 +886,10 @@ pub fn parse_kl_s2c(s2c: &[u8]) -> Result<KlS2C, WireError> {
             2 => {
                 let bytes = rd.length_delimited()?;
                 r.kls.push(parse_k_line(&mut Reader::new(bytes))?);
+            }
+            3 => {
+                let bytes = rd.length_delimited()?;
+                r.next_kl_time = Some(String::from_utf8_lossy(bytes).into_owned());
             }
             _ => rd.skip(wire)?,
         }
@@ -1109,6 +1113,48 @@ mod tests {
         assert_eq!(
             sha1(b"don't you, forget about me"),
             [0xd7, 0x87, 0x0e, 0xca, 0x22, 0xfe, 0xc0, 0x86, 0x35, 0xdb, 0xd2, 0x8c, 0x41, 0x18, 0xa7, 0xa1, 0xbb, 0x74, 0xcf, 0xf2]
+        );
+
+        // Boundary lengths: must match independent SHA1 references.
+        let a57 = vec![b'a'; 57];
+        let b60 = vec![b'b'; 60];
+        let c64 = vec![b'c'; 64];
+        let d65 = vec![b'd'; 65];
+        assert_eq!(
+            sha1(&a57),
+            [0xf0, 0x8f, 0x24, 0x90, 0x8d, 0x68, 0x25, 0x55, 0x11, 0x1b, 0xe7, 0xff, 0x6f, 0x00, 0x4e, 0x78, 0x28, 0x3d, 0x98, 0x9a]
+        );
+        assert_eq!(
+            sha1(&b60),
+            [0x08, 0x82, 0xf4, 0x75, 0x55, 0x91, 0x48, 0x50, 0x70, 0x2b, 0xa2, 0xac, 0x8f, 0x0d, 0x02, 0xc0, 0x1a, 0x3b, 0xe9, 0xbc]
+        );
+        assert_eq!(
+            sha1(&c64),
+            [0xb2, 0x9f, 0xcb, 0x5f, 0x41, 0x61, 0x4b, 0x4e, 0xc8, 0x1c, 0x87, 0xe4, 0x61, 0x4f, 0xfe, 0x8b, 0x9a, 0xce, 0x1d, 0x4e]
+        );
+        assert_eq!(
+            sha1(&d65),
+            [0x9b, 0x81, 0x5b, 0xfb, 0xeb, 0x05, 0x28, 0x0b, 0x69, 0x6f, 0x4a, 0xee, 0x68, 0x06, 0x6c, 0x6f, 0x98, 0xf5, 0x96, 0x46]
+        );
+    }
+
+    #[test]
+    fn sha1_boundary_lengths() {
+        assert_eq!(
+            sha1(b"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),
+            [0xf0, 0x8f, 0x24, 0x90, 0x8d, 0x68, 0x25, 0x55, 0x11, 0x1b, 0xe7, 0xff, 0x6f, 0x00, 0x4e, 0x78, 0x28, 0x3d, 0x98, 0x9a]
+        );
+        assert_eq!(
+            sha1(b"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"),
+            [0x08, 0x82, 0xf4, 0x75, 0x55, 0x91, 0x48, 0x50, 0x70, 0x2b, 0xa2, 0xac, 0x8f, 0x0d, 0x02, 0xc0, 0x1a, 0x3b, 0xe9, 0xbc]
+        );
+        assert_eq!(
+            sha1(b"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"),
+            [0xb2, 0x9f, 0xcb, 0x5f, 0x41, 0x61, 0x4b, 0x4e, 0xc8, 0x1c, 0x87, 0xe4, 0x61, 0x4f, 0xfe, 0x8b, 0x9a, 0xce, 0x1d, 0x4e]
+        );
+        assert_eq!(
+            sha1(b"ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"),
+            [0x9b, 0x81, 0x5b, 0xfb, 0xeb, 0x05, 0x28, 0x0b, 0x69, 0x6f, 0x4a, 0xee, 0x68, 0x06, 0x6c, 0x6f, 0x98, 0xf5, 0x96, 0x46]
         );
     }
 

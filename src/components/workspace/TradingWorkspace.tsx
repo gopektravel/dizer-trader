@@ -17,6 +17,7 @@
 import React from 'react';
 import type { TradingWorkspaceView } from '../../hooks/useTradingWorkspaceData';
 import type { TickerUniverseStore } from '../../universe/TickerUniverseStore';
+import type { CapabilitySupply } from '../../types/marketData';
 import { TfChartPane } from '../charts/TfChartPane';
 import { Level1QuotePanel } from '../panels/Level1QuotePanel';
 import { TimeAndSalesPanel } from '../panels/TimeAndSalesPanel';
@@ -31,20 +32,21 @@ interface TradingWorkspaceProps {
 }
 
 export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({ view, universe, onSelectSymbol }) => {
-  const anyConnected = view.supply.some((item) => item.connected);
-  const quotesConnected = findSupply(view.supply, 'quotes')?.connected ?? false;
-  const streamingConnected = findSupply(view.supply, 'streamingBars')?.connected ?? false;
-  const tradesConnected = findSupply(view.supply, 'trades')?.connected ?? false;
-  const depthConnected = findSupply(view.supply, 'depth')?.connected ?? false;
-
   const active = view.symbol !== '';
-  const waiting = (hasData: boolean, connected: boolean) => active && !hasData && connected;
+  // Pane LOADING only while its capability is connected, its data has not arrived, AND
+  // the provider hasn't resolved empty (honest NO DATA) or errored (request failure).
+  const waiting = (hasData: boolean, item: CapabilitySupply | null) =>
+    active &&
+    !hasData &&
+    (item?.connected ?? false) &&
+    !(item?.emptyResolved ?? false) &&
+    !item?.errorMessage;
 
   return (
     <div className="ws-main">
       <Level1QuotePanel
         symbol={view.symbol}
-        loading={waiting(view.quote !== null, quotesConnected)}
+        loading={waiting(view.quote !== null, findSupply(view.supply, 'quotes'))}
         quote={view.quote}
         supplyItem={findSupply(view.supply, 'quotes')}
       />
@@ -55,7 +57,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({ view, univer
             title="DAILY"
             subtitle="DAY SNAPSHOT"
             symbol={view.symbol}
-            loading={waiting(view.dailyBars.length > 0, anyConnected)}
+            loading={waiting(view.dailyBars.length > 0, findSupply(view.supply, 'historicalBars'))}
             bars={view.dailyBars}
             supplyItem={findSupply(view.supply, 'historicalBars')}
           />
@@ -63,7 +65,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({ view, univer
             title="10 MINUTE"
             subtitle="DERIVED FROM 1M"
             symbol={view.symbol}
-            loading={waiting(view.tenMinuteBars.length > 0, streamingConnected)}
+            loading={waiting(view.tenMinuteBars.length > 0, findSupply(view.supply, 'streamingBars'))}
             bars={view.tenMinuteBars}
             supplyItem={findSupply(view.supply, 'streamingBars')}
           />
@@ -71,7 +73,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({ view, univer
             title="1 MINUTE"
             subtitle="INTRADAY TAPE"
             symbol={view.symbol}
-            loading={waiting(view.oneMinuteBars.length > 0, streamingConnected)}
+            loading={waiting(view.oneMinuteBars.length > 0, findSupply(view.supply, 'streamingBars'))}
             bars={view.oneMinuteBars}
             supplyItem={findSupply(view.supply, 'streamingBars')}
           />
@@ -79,7 +81,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({ view, univer
 
         <TimeAndSalesPanel
           symbol={view.symbol}
-          loading={waiting(view.trades.length > 0, tradesConnected)}
+          loading={waiting(view.trades.length > 0, findSupply(view.supply, 'trades'))}
           trades={view.trades}
           supplyItem={findSupply(view.supply, 'trades')}
         />
@@ -88,7 +90,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({ view, univer
       <div className="ws-sidebar">
         <Level2DepthPanel
           symbol={view.symbol}
-          loading={waiting(view.depth !== null, depthConnected)}
+          loading={waiting(view.depth !== null, findSupply(view.supply, 'depth'))}
           depth={view.depth}
           supplyItem={findSupply(view.supply, 'depth')}
         />

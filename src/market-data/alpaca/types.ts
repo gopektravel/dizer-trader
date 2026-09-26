@@ -74,6 +74,7 @@ export interface AlpacaBarBootstrap {
   symbol: string;
   oneMinuteBars: AlpacaBar[];
   fiveMinuteBars: AlpacaBar[];
+  dailyBars: AlpacaBar[];
 }
 
 /** Day-context snapshot (latest quote/trade, minute bar, daily bars). */
@@ -81,6 +82,8 @@ export interface AlpacaSnapshot {
   symbol: string;
   lastTradePrice: number | null;
   lastTradeTimeMs: number | null;
+  /** Real share size of the latest trade (never synthesized from the ask size). */
+  lastTradeSize: number | null;
   lastQuote: AlpacaQuote | null;
   minuteBar: AlpacaBar | null;
   dailyBar: AlpacaBar | null;

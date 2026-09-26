@@ -44,7 +44,9 @@ export const Level2DepthPanel: React.FC<Level2DepthPanelProps> = ({
           <Layers size={12} style={{ color: 'var(--color-cyan)' }} />
           <span>LEVEL 2 — {symbol || 'NO SYMBOL'}</span>
           <span style={{ color: 'var(--text-muted)', fontSize: '9px' }}>
-            {depth && depth.source ? `via ${depth.source}` : '—'}
+            {depth && depth.source
+              ? `via ${depth.source}${depth.timestamp ? ` · ${lastUpdateLabel(depth.timestamp)}` : ''}`
+              : '—'}
           </span>
         </div>
         {symbol ? <CapabilityPill item={supplyItem} /> : null}
@@ -55,15 +57,23 @@ export const Level2DepthPanel: React.FC<Level2DepthPanelProps> = ({
           <State tone="muted" text="ENTER SYMBOL" />
         ) : loading ? (
           <State tone="cyan" text="LOADING…" />
-        ) : !depth || depth.asks.length === 0 ? (
+        ) : !depth ? (
           <State
-            tone={!supplyItem || supplyItem.quality === 'UNAVAILABLE' ? 'red' : 'muted'}
+            tone={
+              !supplyItem || supplyItem.quality === 'UNAVAILABLE' || supplyItem.errorMessage
+                ? 'red'
+                : 'muted'
+            }
             text={
               !supplyItem || supplyItem.quality === 'UNAVAILABLE'
                 ? 'L2 UNAVAILABLE'
-                : 'WAITING FOR BOOK'
+                : supplyItem.errorMessage
+                  ? 'L2 ERROR'
+                  : 'WAITING FOR BOOK'
             }
           />
+        ) : depth.asks.length === 0 && depth.bids.length === 0 ? (
+          <State tone="muted" text="BOOK EMPTY" />
         ) : (
           <div className="l2-book">
             <div className="l2-cols">
@@ -136,4 +146,11 @@ function formatPrice(p: number): string {
   if (p >= 1000) return p.toFixed(0);
   if (p >= 100) return p.toFixed(2);
   return p.toFixed(3);
+}
+
+function lastUpdateLabel(ts: number): string {
+  const ageSec = Math.max(0, Math.round((Date.now() - ts) / 1000));
+  if (ageSec < 60) return `updated ${ageSec}s ago`;
+  if (ageSec < 3600) return `updated ${Math.floor(ageSec / 60)}m ago`;
+  return `updated ${Math.floor(ageSec / 3600)}h ago`;
 }

@@ -200,9 +200,8 @@ if shared.shutdown.load(Ordering::Acquire) {
 
         let (mut sink, mut read) = ws.split();
 
-        // ---- authenticate (message form; must happen within ~10s of opening) ----
-        let auth = json!({ "action": "auth", "key": credentials.key_id, "secret": credentials.secret_key })
-            .to_string();
+// ---- authenticate (message form; must happen within ~10s of opening) ----
+        let auth = auth_message(&credentials.key_id, &credentials.secret_key);
         if sink.send(Message::Text(auth.into())).await.is_err() {
             shared.set_state(StreamState::Reconnecting, Some("failed to send auth message".to_string()));
             emit_state(&app, &shared);
@@ -544,11 +543,18 @@ async fn reconcile_subscriptions(
     Ok(())
 }
 
-fn subscribe_message(symbols: &[String]) -> String {
+/// The auth handshake frame, built in ONE place so the probe and the stream never drift.
+pub fn auth_message(key_id: &str, secret_key: &str) -> String {
+    json!({ "action": "auth", "key": key_id, "secret": secret_key }).to_string()
+}
+
+/// Subscribe command sent to the server (pub so probes share the exact production wire).
+pub fn subscribe_message(symbols: &[String]) -> String {
     message_for_action("subscribe", symbols)
 }
 
-fn unsubscribe_message(symbols: &[String]) -> String {
+/// Unsubscribe command sent to the server (pub so probes share the exact production wire).
+pub fn unsubscribe_message(symbols: &[String]) -> String {
     message_for_action("unsubscribe", symbols)
 }
 

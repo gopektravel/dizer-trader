@@ -232,6 +232,111 @@ html, body, #root {
   background-color: var(--color-red);
 }
 
+/* Data Sources Control (M6) — compact multi-provider routing bar */
+.data-source-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: nowrap;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--border-mid);
+  background: var(--bg-subpanel);
+  font-size: 10px;
+  color: var(--text-secondary);
+  overflow-x: auto;
+}
+
+.data-source-bar .ds-title {
+  color: var(--color-paper);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.ds-provider-rows {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min-content;
+  grid-template-rows: repeat(3, auto);
+  column-gap: 18px;
+  row-gap: 3px;
+  align-content: center;
+}
+
+.ds-provider-row {
+  display: grid;
+  grid-template-columns: 92px auto repeat(4, min-content);
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.ds-provider-name {
+  font-weight: 700;
+  color: var(--text-primary, var(--color-paper));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ds-conn,
+.ds-cap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: 2px;
+  border: 1px solid var(--border-dim);
+  background: var(--bg-subpanel);
+  min-width: 52px;
+  justify-content: center;
+}
+
+.ds-cap .ds-age {
+  color: var(--text-muted);
+  font-size: 9px;
+}
+
+.ds-routing {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.ds-routing-label {
+  color: var(--color-paper);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.ds-route {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ds-route > span {
+  color: var(--text-muted);
+}
+
+.ds-route select {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  background: var(--bg-dark, #0d1117);
+  color: var(--color-paper);
+  border: 1px solid var(--border-mid);
+  border-radius: 2px;
+  padding: 1px 3px;
+  outline: none;
+  max-width: 110px;
+}
+
+.ds-route select:focus {
+  border-color: var(--color-cyan);
+}
+
 /* Workspace Grid */
 .terminal-workspace {
   display: flex;

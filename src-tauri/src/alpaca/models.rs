@@ -81,8 +81,20 @@ pub enum SessionPhase {
 
 /// Session phase for a UTC timestamp, evaluated in America/New_York.
 /// Pre-market 04:00–09:29 ET, regular 09:30–15:59 ET, after-hours 16:00–19:59 ET.
+/// US equities never trade on weekends; without a day-of-week guard a Saturday/Sunday
+/// 09:30 ET would be mislabeled REGULAR.
 pub fn session_phase(timestamp_ms: i64) -> SessionPhase {
-    let local_ms = timestamp_ms + (ny_utc_offset_seconds(timestamp_ms) as i64) * 1000;
+    let offset = ny_utc_offset_seconds(timestamp_ms);
+    if let Some(utc) = chrono::DateTime::from_timestamp_millis(timestamp_ms) {
+        if let Some(east) = chrono::FixedOffset::east_opt(offset) {
+            let local = utc.with_timezone(&east);
+            let weekday = local.weekday().num_days_from_sunday();
+            if weekday == 0 || weekday == 6 {
+                return SessionPhase::Closed;
+            }
+        }
+    }
+    let local_ms = timestamp_ms + (offset as i64) * 1000;
     let minutes_of_day = local_ms.rem_euclid(86_400_000) / 60_000;
     match minutes_of_day {
         0..=239 => SessionPhase::Closed,
@@ -345,6 +357,8 @@ pub struct AppSnapshot {
     pub symbol: String,
     pub last_trade_price: Option<f64>,
     pub last_trade_time_ms: Option<i64>,
+    /// Real share size of the latest trade — never a synthesized value.
+    pub last_trade_size: Option<u64>,
     pub last_quote: Option<AppQuote>,
     pub minute_bar: Option<AppBar>,
     pub daily_bar: Option<AppBar>,
@@ -357,6 +371,9 @@ pub struct BarBootstrap {
     pub symbol: String,
     pub one_minute_bars: Vec<AppBar>,
     pub five_minute_bars: Vec<AppBar>,
+    /// Daily REST history (last ~12 months; free IEX plan dependent). Best-effort: empty
+    /// when the plan/feed cannot supply it, never fabricated.
+    pub daily_bars: Vec<AppBar>,
 }
 
 /// Stream lifecycle state surfaced to the UI.
@@ -448,6 +465,21 @@ mod tests {
             serde_json::to_string(&SessionPhase::AfterHours).unwrap(),
             "\"AFTER_HOURS\""
         );
+    }
+
+    #[test]
+    fn session_phase_is_closed_on_weekends() {
+        // Saturday 2026-09-26 13:30:00Z = 09:30 ET REGULAR-window — must still be CLOSED.
+        let saturday = chrono::DateTime::parse_from_rfc3339("2026-09-26T13:30:00Z").unwrap().timestamp_millis();
+        assert_eq!(session_phase(saturday), SessionPhase::Closed);
+        let saturday_pre = chrono::DateTime::parse_from_rfc3339("2026-09-26T11:00:00Z").unwrap().timestamp_millis();
+        assert_eq!(session_phase(saturday_pre), SessionPhase::Closed);
+        // Sunday 2026-09-27 20:00:00Z = 16:00 ET AFTER_HOURS-window — must still be CLOSED.
+        let sunday_after = chrono::DateTime::parse_from_rfc3339("2026-09-27T20:00:00Z").unwrap().timestamp_millis();
+        assert_eq!(session_phase(sunday_after), SessionPhase::Closed);
+        // The same clock time on a weekday (Fri 2026-09-25 13:30:00Z) is REGULAR.
+        let friday = chrono::DateTime::parse_from_rfc3339("2026-09-25T13:30:00Z").unwrap().timestamp_millis();
+        assert_eq!(session_phase(friday), SessionPhase::Regular);
     }
 
     #[test]

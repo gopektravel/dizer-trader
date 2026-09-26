@@ -60,6 +60,8 @@ export interface MoomooTrade {
   size: number;
   exchange?: string;
   condition?: string;
+  /** Raw provider trade direction (OpenD Ticker.dir), preserved verbatim — never synthesized. */
+  direction?: number;
   timestampMs: number;
 }
 
@@ -81,6 +83,19 @@ export interface MoomooBarBootstrap {
   symbol: string;
   oneMinuteBars: MoomooBar[];
   fiveMinuteBars: MoomooBar[];
+  dailyBars: MoomooBar[];
+  /**
+   * Per-timeframe request failures (timeframe '1m' | '5m' | 'D'). Present only when
+   * that channel FAILED (timeout/ret/parse) and delivered no usable bars — a channel
+   * that succeeded, or that a GetKL fallback rescued, has no entry. Never translate a
+   * failing channel into NO DATA: surfaces as ERROR instead.
+   */
+  errors?: MoomooBarError[];
+}
+
+export interface MoomooBarError {
+  timeframe: string;
+  detail: string;
 }
 
 /**
