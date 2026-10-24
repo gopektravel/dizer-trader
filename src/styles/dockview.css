@@ -1,0 +1,249 @@
+/* ==========================================================================
+   Paper Party — Dizer Dockview workspace chrome (Checkpoint A)
+   ==========================================================================
+   This stylesheet layers ON TOP of `dockview-react/dist/styles/dockview.css`
+   (import order is guaranteed in App.tsx). It re-themes Dockview's chrome to the
+   terminal palette and supplies the `.dvp-*` panel-content wrappers.
+
+   Density/visual redesign is deliberately Checkpoint G; here the goal is that
+   Dockview reads as part of the existing terminal, not as a foreign UI kit.
+   ========================================================================== */
+
+/* --- Host cell: the dockview component fills ws-center ------------------- */
+.dvp-dock {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  background-color: var(--border-dim);
+}
+
+.dvp-dock .dv-dockview {
+  width: 100%;
+  height: 100%;
+}
+
+/* --- Bare core groups: no tab strip above the permanent core panels -------
+   LEVEL 2 / TIME & SALES / RADAR live in a fixed six-panel cockpit, so a tab strip that
+   permanently reads `LEVEL 2`, `T&S`, `RADAR` is a label the user does not need and 22px
+   of vertical space the panel's content should be using.
+
+   The strip's height collapses to zero so the pane's first row of content is genuinely the
+   top of the pane (nothing is merely hidden behind a reserved space). Only the TABS are
+   collapsed: Dockview's MAXIMIZE control lives in the same container, so it is floated
+   into the group's top-right corner at low opacity and comes fully forward on hover. The
+   panel stays maximizable.
+
+   `syncBareCoreGroups` (bareCoreGroups.ts) owns adding and removing this class; nothing
+   here decides which groups qualify. Chart groups are untouched — a chart's name and
+   timeframe ARE its header. */
+.dvp-dock .dv-groupview.dv-group-bare > .dv-tabs-and-actions-container {
+  height: 0;
+  min-height: 0;
+  border-bottom: none;
+  overflow: visible;
+  position: static;
+}
+
+.dvp-dock .dv-groupview.dv-group-bare > .dv-tabs-and-actions-container .dv-tabs-container,
+.dvp-dock .dv-groupview.dv-group-bare > .dv-tabs-and-actions-container .dv-void-container,
+.dvp-dock .dv-groupview.dv-group-bare > .dv-tabs-and-actions-container .dv-pre-actions-container,
+.dvp-dock .dv-groupview.dv-group-bare > .dv-tabs-and-actions-container .dv-left-actions-container {
+  display: none;
+}
+
+/* Positioned against the group, not the dock, so the control cannot drift to the corner
+   of the whole workspace. */
+.dvp-dock .dv-groupview.dv-group-bare {
+  position: relative;
+}
+
+.dvp-dock .dv-groupview.dv-group-bare > .dv-tabs-and-actions-container > .dv-right-actions-container {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  z-index: 8;
+  opacity: 0.3;
+  transition: opacity 120ms linear;
+}
+
+.dvp-dock .dv-groupview.dv-group-bare:hover > .dv-tabs-and-actions-container > .dv-right-actions-container {
+  opacity: 1;
+}
+
+/* --- Panel content wrapper (every registered panel) ----------------------
+   Panels are mounted inside Dockview's per-panel portal. This element is the
+   only new wrapper around an EXISTING component. It is a plain flex column
+   sized to the panel, so charts' ResizeObserver measures real pixels and
+   reflows on panel resize / re-dock (no chart code changed). */
+.dvp-panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background-color: var(--bg-panel);
+}
+
+.dvp-panel > .chart-pane,
+.dvp-panel > .tns-panel,
+.dvp-panel > .l2-panel,
+.dvp-panel > .panel {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The old fixed T&S height cap is a legacy of the grid; inside a dockable
+   panel Time & Sales must fill whatever space the user gives it. */
+.dvp-panel > .tns-panel {
+  min-height: 0;
+  max-height: none;
+  height: auto;
+}
+
+/* --- Dockview chrome re-theme ------------------------------------------- */
+.dvp-dock .dv-dockview {
+  --dv-tabs-and-actions-container-background-color: var(--bg-subpanel);
+  --dv-tabs-and-actions-container-font-size: 9px;
+  --dv-tabs-and-actions-container-height: 22px;
+  --dv-tabs-container-scrollbar-color: var(--text-muted);
+  --dv-activegroup-visiblepanel-tab-background-color: var(--bg-panel);
+  --dv-activegroup-visiblepanel-tab-color: var(--text-primary);
+  --dv-activegroup-hiddenpanel-tab-background-color: var(--bg-subpanel);
+  --dv-activegroup-hiddenpanel-tab-color: var(--text-muted);
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--bg-subpanel);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--text-secondary);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--bg-root);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--text-muted);
+  --dv-group-view-background-color: var(--border-dim);
+  --dv-sash-color: var(--border-dim);
+  --dv-active-sash-color: var(--color-cyan);
+  --dv-border-radius: 0px;
+  --dv-tab-border-radius: 0px;
+  --dv-tab-margin: 0;
+  --dv-tab-font-size: 9px;
+  --dv-tab-divider-color: var(--border-dim);
+  --dv-tabs-and-actions-container-border-color: var(--border-dim);
+  --dv-icon-hover-background-color: var(--bg-hover);
+  --dv-floating-titlebar-height: 22px;
+  --dv-floating-titlebar-background-color: var(--bg-subpanel);
+  --dv-floating-border: 1px solid var(--border-mid);
+  --dv-floating-box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.4);
+  --dv-drag-over-background-color: rgba(56, 189, 248, 0.14);
+  --dv-drag-over-border-color: var(--color-cyan);
+  --dv-context-menu-background-color: var(--bg-subpanel);
+  --dv-context-menu-color: var(--text-primary);
+}
+
+.dvp-dock .dv-tabs-and-actions-container {
+  border-bottom: 1px solid var(--border-dim);
+}
+
+.dvp-dock .dv-tab {
+  letter-spacing: 0.04em;
+  font-weight: 600;
+}
+
+/* Active-tab underline accent, matching --color-cyan terminal accents. */
+.dvp-dock .dv-groupview.dv-active-group > .dv-tabs-and-actions-container .dv-tabs-container > .dv-tab.dv-active-tab {
+  border-top: 2px solid var(--color-cyan);
+}
+
+/* --- Chart header tab (Checkpoint B; header correction + cleanup pass) ----
+   THE chart header: identity (`AAPL · 1 MIN`) plus a QUIET feed-health dot. Badges
+   (`SESSION AGG`, `PRE 33`, …) moved to the tab tooltip, and the feed pill collapsed to
+   a dot that only grows a word when something is wrong. The pane below carries no header
+   of its own, so the timeframe is printed exactly once per chart.
+
+   Dark, dense, quiet — no cards, gradients, or decorative animation. Sizing and
+   hierarchy for the headline/health dot live in polish.css §3. */
+.dvp-dock .dv-chart-tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  padding: 0 8px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+/* --- Core-panel tab (LEVEL 2 / T&S / RADAR) ------------------------------
+   Name only, and deliberately NO close affordance: these panels are permanent. */
+.dvp-dock .dv-core-tab {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 8px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.dvp-dock .dv-core-tab-label {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.dvp-dock .dv-tab.dv-active-tab .dv-core-tab-label {
+  color: var(--color-cyan);
+}
+
+.dvp-dock .dv-chart-tab-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  margin-left: 2px;
+  padding: 0;
+  border: none;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 8px;
+  line-height: 1;
+  cursor: pointer;
+  flex: none;
+}
+
+.dvp-dock .dv-chart-tab-close:hover {
+  background-color: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+/* --- Header maximize/restore action -------------------------------------- */
+.dvp-header-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin: 0 3px;
+  border: none;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 0;
+}
+
+.dvp-header-action:hover {
+  background-color: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.dvp-header-action.active {
+  color: var(--color-cyan);
+}

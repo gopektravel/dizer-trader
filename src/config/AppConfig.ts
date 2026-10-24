@@ -1,5 +1,5 @@
 /**
- * Paper Party — Application Configuration & Environment Safeguards
+ * Dizer Trader — Application Configuration & Environment Safeguards
  * Strictly enforces PAPER environment rules and prevents accidental live-order routing.
  */
 
@@ -49,7 +49,7 @@ export function loadAppConfig(): AppConfig {
 
   return {
     app: {
-      name: 'Paper Party',
+      name: 'Dizer Trader',
       version: '0.1.0',
       environment: enforcedEnvironment,
       isLiveAllowed: enforcedAllowLive,

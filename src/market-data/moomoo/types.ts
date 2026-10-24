@@ -20,6 +20,56 @@ export type MoomooStreamState =
   | 'RECONNECTING'
   | 'ERROR';
 
+/**
+ * OpenD gateway lifecycle (kept in the Rust backend, surfaced through the snapshot):
+ *  - OPEN_D_OFFLINE: gateway port down and not launching (or launch failed)
+ *  - STARTING_OPEN_D: launching OpenD.exe, waiting for the API port
+ *  - OPEN_D_RETRYING: gateway port was DOWN and the backend is auto-relaunching it with
+ *    bounded exponential backoff + jitter (M7 self-healing)
+ *  - WAITING_FOR_LOGIN: gateway up / being started but the OpenD interactive login has
+ *    not completed → the honest `MOOMOO — LOGIN REQUIRED` state
+ *  - CONNECTED: gateway reachable and its quote session is logged in
+ */
+export type MoomooOpenDState =
+  | 'OPEN_D_OFFLINE'
+  | 'STARTING_OPEN_D'
+  | 'OPEN_D_RETRYING'
+  | 'WAITING_FOR_LOGIN'
+  | 'CONNECTED';
+
+/**
+ * Normalize ANY backend-reported OpenD lifecycle label into the stable enum form. The
+ * Rust backend emits the human-facing labels with spaces ("OPEN D OFFLINE",
+ * "WAITING FOR LOGIN", "OPEN D RETRYING"); tests and fixtures use the underscore form.
+ * This maps both onto one canonical enum so logic never patterns on raw strings.
+ */
+export function normalizeOpdState(raw: string | null | undefined): MoomooOpenDState {
+  const key = (raw ?? '').trim().replace(/ /g, '_');
+  switch (key) {
+    case 'STARTING_OPEN_D':
+      return 'STARTING_OPEN_D';
+    case 'WAITING_FOR_LOGIN':
+      return 'WAITING_FOR_LOGIN';
+    case 'OPEN_D_RETRYING':
+      return 'OPEN_D_RETRYING';
+    case 'CONNECTED':
+      return 'CONNECTED';
+    case 'OPEN_D_OFFLINE':
+    default:
+      // Unknown/empty reports fail safe to OFFLINE (never implied CONNECTED).
+      return 'OPEN_D_OFFLINE';
+  }
+}
+
+/** Chip-friendly labels (spaces) for each canonical OpenD lifecycle state. */
+export const OPD_PRETTY_LABELS: Record<MoomooOpenDState, string> = {
+  OPEN_D_OFFLINE: 'OPEN D OFFLINE',
+  STARTING_OPEN_D: 'STARTING OPEN D',
+  OPEN_D_RETRYING: 'OPEN D RETRYING',
+  WAITING_FOR_LOGIN: 'WAITING FOR LOGIN',
+  CONNECTED: 'CONNECTED',
+};
+
 export type MoomooQuoteRight = 'LV1' | 'LV2' | 'LV3' | 'NONE';
 
 /** Session phase for US equities (Eastern time) reported by OpenD. */
@@ -27,8 +77,23 @@ export type MoomooSessionPhase = 'CLOSED' | 'PRE_MARKET' | 'REGULAR' | 'AFTER_HO
 
 export interface MoomooStreamSnapshot {
   state: MoomooStreamState;
+  /** The LOCAL OpenD endpoint Dizer dials (always 127.0.0.1:11111). */
   gatewayHost: string;
   gatewayPort: number;
+  /**
+   * D19 — the UPSTREAM quote gateway OpenD reports it is actually talking to
+   * (`GetGlobalState.qot_svr_ip_addr`), or `null` when OpenD has not reported one.
+   *
+   * Deliberately distinct from `gatewayHost`/`gatewayPort`, which describe the local hop.
+   * Conflating the two is what previously made "one rotating upstream endpoint is unhealthy"
+   * indistinguishable from "OpenD is down". The upstream port is not reported by OpenD and is
+   * therefore absent rather than guessed.
+   */
+  qotSvrIp?: string | null;
+  /** D19 — upstream quote gateway rotations observed this process. 0 on a stable session. */
+  gatewayChanges?: number;
+  /** D19 — live MTAP session generation; failures from an older one are stale by construction. */
+  sessionGeneration?: number;
   entitlementFeed: 'REALTIME' | 'DELAYED' | 'NONE';
   quoteRight: MoomooQuoteRight;
   orderBookCapable: boolean;
@@ -39,6 +104,12 @@ export interface MoomooStreamSnapshot {
   warningMessage: string | null;
   sessionPhase: MoomooSessionPhase | null;
   staleAfterMs: number;
+  /** OpenD gateway lifecycle ('OPEN D OFFLINE' … 'CONNECTED'). */
+  opendState: MoomooOpenDState;
+  /** Resolved OpenD.exe path — a file location only, never a credential. */
+  opendPath: string | null;
+  /** Human-readable detail for the current opendState. */
+  opendDetail: string | null;
 }
 
 /** Top-of-book quote (Level 1) normalized to shares by the backend. */
@@ -60,6 +131,19 @@ export interface MoomooTrade {
   size: number;
   exchange?: string;
   condition?: string;
+  /**
+   * RAW OpenD `Ticker.ticker_type`, preserved verbatim for provenance. Never normalized away,
+   * so the originating protocol enum of any tape entry is always auditable.
+   */
+  tickerType?: number;
+  /**
+   * The CLASSIFIED kind of this event: `EXECUTION` | `NON_EXECUTION` | `UNKNOWN`.
+   *
+   * Only `EXECUTION` events are emitted by the backend in the first place, so a trade reaching
+   * this interface carries `EXECUTION`. It is carried explicitly so downstream never has to
+   * interpret Moomoo's `ticker_type` enum, AND so a consumer can defensively verify it.
+   */
+  kind?: string;
   /** Raw provider trade direction (OpenD Ticker.dir), preserved verbatim — never synthesized. */
   direction?: number;
   timestampMs: number;
@@ -91,11 +175,28 @@ export interface MoomooBarBootstrap {
    * failing channel into NO DATA: surfaces as ERROR instead.
    */
   errors?: MoomooBarError[];
+  /**
+   * Explicit per-timeframe REQUEST STATUS (D3). Distinguishes a full success, a zero-data
+   * success, a GetKL-rescued primary FAILURE (degraded), and a hard failure — even when
+   * bars are returned. The original primary error is preserved on `detail` for degraded
+   * channels so a rescued request is never presented as ordinary success.
+   */
+  statuses?: MoomooBarChannelStatus[];
 }
 
 export interface MoomooBarError {
   timeframe: string;
   detail: string;
+}
+
+/** Mirrors the Rust `MoomooBarStatus` (lowercase). */
+export type MoomooBarStatus = 'complete' | 'empty' | 'fallback' | 'failed';
+
+export interface MoomooBarChannelStatus {
+  timeframe: string;
+  status: MoomooBarStatus;
+  detail?: string;
+  bars: number;
 }
 
 /**

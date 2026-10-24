@@ -210,12 +210,7 @@ export const ChartPanel: React.FC<ChartPanelProps> = ({
           <span className="stat-label">LAST:</span>
           <span className="stat-value font-mono">${fmt(displayStats?.lastPrice, 2)}</span>
         </div>
-        <div className="stat-item">
-          <span className="stat-label">VWAP:</span>
-          <span className="stat-value font-mono" style={{ color: '#f59e0b' }}>
-            ${fmt(displayStats?.vwap, 2)}
-          </span>
-        </div>
+
         <div className="stat-item">
           <span className="stat-label">RVOL:</span>
           <span className="stat-value font-mono" style={{ color: 'var(--color-green)' }}>

@@ -75,7 +75,53 @@ describe('Alpaca trade normalization (Time & Sales)', () => {
       exchange: 'V',
       condition: '@,T',
       timestamp: 1_790_404_714_000,
+      // Feed identity travels with every print. A single-exchange (IEX) print must be
+      // self-describing so it can never be read as a full-market execution signal, and so
+      // the manager can refuse it from the primary tape while keeping it for monitoring.
+      feed: 'IEX',
     });
+  });
+
+  it('stamps CONSOLIDATED on a print from a validated SIP feed (no IEX-only restriction)', () => {
+    const p = provider();
+    const seen: MarketDataTrade[] = [];
+    p.onTrade((t) => {
+      seen.push(t);
+    });
+    p.onAlpacaTrade({
+      symbol: 'NVDA',
+      tradeId: 31_568,
+      price: 225.06,
+      size: 100,
+      exchange: 'P',
+      tape: 'C',
+      conditions: ['@'],
+      timestampMs: 1_790_404_715_000,
+      feed: 'sip',
+    });
+    // A separately validated consolidated feed must NOT be caught by the single-exchange
+    // restriction: it normalizes to CONSOLIDATED and is therefore fully canonical-eligible.
+    expect(seen[0]?.feed).toBe('CONSOLIDATED');
+  });
+
+  it('drops a REPLAYED trade id (reconnect resend) but keeps distinct ids', () => {
+    const p = provider();
+    const seen: MarketDataTrade[] = [];
+    p.onTrade((t) => seen.push(t));
+    const base = {
+      symbol: 'NVDA',
+      price: 225.05,
+      size: 100,
+      exchange: 'V',
+      tape: 'C',
+      conditions: ['@'],
+      timestampMs: 1_790_404_714_000,
+      feed: 'iex',
+    };
+    p.onAlpacaTrade({ ...base, tradeId: 42 });
+    p.onAlpacaTrade({ ...base, tradeId: 42 }); // replay of the SAME id
+    p.onAlpacaTrade({ ...base, tradeId: 43 }); // genuinely new
+    expect(seen).toHaveLength(2);
   });
 });
 

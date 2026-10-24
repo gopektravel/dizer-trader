@@ -68,6 +68,11 @@ export interface AlpacaBar {
   volume: number;
   vwap: number | null;
   tradeCount: number | null;
+  /**
+   * Feed that produced this bar, when the backend reports it per bar ('iex' on the free
+   * plan). Optional: when absent the frontend falls back to the connected stream's feed.
+   */
+  feed?: string;
 }
 
 export interface AlpacaBarBootstrap {

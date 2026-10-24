@@ -80,6 +80,30 @@ export class AutoDataRouter {
   }
 
   /**
+   * Records an EXTERNALLY MEASURED canonical owner for `capability`, making the router's
+   * single ownership slot agree with it.
+   *
+   * The historical seed MEASURES real responses and adopts the winner. Without this, the
+   * router keeps its own stale `current` (say Webull) while the seed has adopted Moomoo, and
+   * every recheck then sees a disagreement and flips — an unbounded ping-pong that re-seeds a
+   * healthy chart forever. One authority, one slot.
+   *
+   * A measured adoption also supersedes any pending recovery: the seed just proved this
+   * provider serves the symbol, which is stronger evidence than dwell time on a provider that
+   * was only ever assumed serviceable.
+   */
+  adoptOwner(capability: MarketDataCapability, provider: MarketDataProvider | null): void {
+    this.current.set(capability, provider);
+    this.recoverTo.delete(capability);
+    this.recoverSince.delete(capability);
+  }
+
+  /** The provider this router currently owns `capability` (diagnostics/tests). */
+  owner(capability: MarketDataCapability): MarketDataProvider | null {
+    return this.current.get(capability) ?? null;
+  }
+
+  /**
    * Deterministic per-capability AUTO selection. `candidates` must already be the
    * connected, capability-declaring providers (the manager filters); `evidenceFor`
    * supplies the per-(provider, symbol) freshness/health evidence used for both
@@ -179,15 +203,42 @@ export class AutoDataRouter {
   }
 
   /**
-   * A provider is UNSERVICEABLE when a request failed, its historical backfill recently
-   * came back empty, or (live capabilities, open session) this symbol's feed is stale.
-   * During a CLOSED session live staleness is suspended: absence of ticks is expected.
+   * A provider is UNSERVICEABLE when it is CURRENTLY unfit to serve:
+   *
+   *  - it reports a GENUINE provider fault (transport/provider error, unhealthy) — see below;
+   *  - a request for this (symbol, capability) failed;
+   *  - its historical backfill recently came back empty;
+   *  - (live capabilities, open session) this symbol's feed is stale.
+   *
+   * WHY PROVIDER HEALTH IS CHECKED FIRST (D21). This method previously looked ONLY at
+   * request errors, empty backfills and live staleness — it never consulted the provider's own
+   * health at all. For `historicalBars` that meant a provider carrying a hard
+   * `TRANSPORT_ERROR` was still judged SERVICEABLE, so `resolve`'s hysteresis branch
+   * ("a healthy owner STAYS the owner") kept it as owner indefinitely.
+   *
+   * That produced a circular routing trap. The incumbent's `+400` "delivered for this symbol"
+   * and `+500` "producing fresh data" bonuses are both derived from `lastDataAtBySymbol`, which
+   * is only non-null WHILE THE PROVIDER IS THE OWNER. So the faulted incumbent scored 1400
+   * against a never-delivered challenger's 1000 — the `-500` fault penalty was applied, and was
+   * simply swamped by +900 of incumbent-only bonuses the challenger could not earn, because
+   * earning them requires first being selected. Selection required having delivered. The
+   * challenger could never break in.
+   *
+   * HISTORICAL SUCCESS IS EVIDENCE OF CAPABILITY, NOT OF CURRENT HEALTH. A provider that
+   * delivered an hour ago and then lost its transport is not currently serviceable, and its past
+   * delivery must not outvote a current hard fault.
+   *
+   * `NOT_ELIGIBLE_THIS_SESSION` is deliberately NOT a fault here (D18): a session decline means
+   * the capability is unavailable right now, not that the provider is broken, and it must not
+   * cause a failover. Only a genuine fault (`isFault`) makes a provider unserviceable.
    */
   private isServiceable(
     capability: MarketDataCapability,
     evidence: AutoRoutingEvidence,
     session: AutoRouterSession
   ): boolean {
+    // Current provider health outranks any past delivery evidence.
+    if (evidence.healthFault) return false;
     if (evidence.requestError) return false;
     if (capability === 'historicalBars') {
       const emptyMs = evidence.historicalEmptyMs ?? null;

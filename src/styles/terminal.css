@@ -84,12 +84,22 @@ html, body, #root {
   background: var(--border-bright);
 }
 
-/* Terminal Shell Layout */
+/* Terminal Shell Layout
+
+   `100%`, NOT `100vw` / `100vh`. `#root` is already `width/height: 100%` with
+   `overflow: hidden`, so the viewport units buy nothing here — and they are actively
+   hazardous: `100vw` includes the width a classic scrollbar would occupy, so the moment
+   anything ever does scroll the shell becomes wider than its own viewport and leaves dead
+   space down the right-hand side, and `100vh` has the same problem at the bottom on
+   platforms with a horizontal scrollbar. There is no `max-width` and no centred shell
+   here on purpose: the workspace takes the whole application content area, and the only
+   thing that should ever decide how big it is, is the window. */
 .terminal-container {
+  position: relative; /* anchors the DATA overlay so it never pushes the workspace */
   display: flex;
   flex-direction: column;
-  width: 100vw;
-  height: 100vh;
+  width: 100%;
+  height: 100%;
   overflow: hidden;
   background-color: var(--bg-root);
 }
@@ -232,42 +242,171 @@ html, body, #root {
   background-color: var(--color-red);
 }
 
-/* Data Sources Control (M6) — compact multi-provider routing bar */
+/* Data Sources Control — the DATA OVERLAY body.
+   Vertical and compact: providers on top (with per-provider ADVANCED), routes below. The
+   old single horizontal strip that pushed the charts down is gone. */
 .data-source-bar {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: nowrap;
-  padding: 4px 10px;
-  border-bottom: 1px solid var(--border-mid);
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px 10px;
   background: var(--bg-subpanel);
   font-size: 10px;
   color: var(--text-secondary);
-  overflow-x: auto;
 }
 
-.data-source-bar .ds-title {
+.ds-section-label {
   color: var(--color-paper);
   font-weight: 700;
-  letter-spacing: 0.08em;
-  white-space: nowrap;
+  letter-spacing: 0.1em;
+  font-size: 8px;
+  border-bottom: 1px solid var(--border-dim);
+  padding-bottom: 2px;
 }
 
 .ds-provider-rows {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: min-content;
-  grid-template-rows: repeat(3, auto);
-  column-gap: 18px;
-  row-gap: 3px;
-  align-content: center;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ds-provider {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .ds-provider-row {
-  display: grid;
-  grid-template-columns: 92px auto repeat(4, min-content);
+  display: flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
+}
+
+.ds-provider-row .ds-provider-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.ds-conn-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.ds-advanced-toggle {
+  font: inherit;
+  font-size: 8px;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
+  padding: 1px 2px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ds-advanced-toggle:hover {
+  color: var(--color-cyan);
+}
+
+.ds-advanced-toggle.open {
+  color: var(--color-paper);
+}
+
+.ds-provider-detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 0 3px 8px;
+  border-left: 1px solid var(--border-dim);
+}
+
+.ds-provider-error {
+  color: var(--color-red);
+  font-size: 8.5px;
+  line-height: 1.35;
+  padding: 2px 0 2px 8px;
+  border-left: 1px solid rgba(255, 59, 48, 0.4);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ds-retry {
+  font: inherit;
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  color: var(--color-cyan);
+  background: transparent;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 2px;
+  padding: 1px 5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ds-retry:hover:not(:disabled) {
+  border-color: rgba(56, 189, 248, 0.8);
+  color: var(--color-paper);
+}
+
+.ds-retry:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.ds-reconnect-all {
+  font: inherit;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--color-cyan);
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  border-radius: 2px;
+  padding: 2px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  align-self: flex-start;
+}
+
+.ds-reconnect-all:hover:not(:disabled) {
+  background: rgba(56, 189, 248, 0.16);
+  color: var(--color-paper);
+}
+
+.ds-reconnect-all:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.ds-network-badge {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  padding: 1px 6px;
+  border-radius: 2px;
+  border: 1px solid rgba(245, 158, 11, 0.55);
+  background: rgba(245, 158, 11, 0.12);
+  color: #f59e0b;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.ds-opd-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border-radius: 2px;
+  border: 1px solid var(--border-mid);
+  background: var(--bg-subpanel);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   white-space: nowrap;
 }
 
@@ -299,16 +438,10 @@ html, body, #root {
 
 .ds-routing {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  margin-left: auto;
   white-space: nowrap;
-}
-
-.ds-routing-label {
-  color: var(--color-paper);
-  font-weight: 700;
-  letter-spacing: 0.08em;
 }
 
 .ds-route {
@@ -330,7 +463,7 @@ html, body, #root {
   border-radius: 2px;
   padding: 1px 3px;
   outline: none;
-  max-width: 110px;
+  max-width: 130px;
 }
 
 .ds-route select:focus {
@@ -402,6 +535,14 @@ html, body, #root {
   color: var(--text-primary);
 }
 
+/* Right-aligned data facts in a pane header (health, freshness, count, pace). */
+.panel-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
 .panel-body {
   flex: 1;
   overflow: auto;
@@ -468,8 +609,18 @@ html, body, #root {
   font-family: var(--font-mono);
 }
 
+/* The three chart panes (DAILY / 10 MINUTE / 1 MINUTE) are `.chart-svg-wrap`
+   elements — `TfChartPane` returns `CandleChart` (or `StateOverlay`) directly, so
+   no `.chart-pane` wrapper element ever exists in `.ws-chart-row`. Flex items
+   default to `min-width: auto`, i.e. they refuse to shrink below their min-content
+   width, so the row overflowed and `.ws-main { overflow: hidden }` clipped the
+   third pane (1 MINUTE) out of view entirely — which also hid its VWAP line and
+   readout, the only places VWAP is ever drawn. `min-width: 0` is what lets all
+   three shrink to a third of the workspace. `.chart-pane { min-width: 0 }` below
+   is retained for the header-wrapped variant. */
 .chart-svg-wrap {
   flex: 1;
+  min-width: 0;
   position: relative;
   background-color: #0b0c11;
   overflow: hidden;
@@ -889,6 +1040,241 @@ html, body, #root {
   margin-left: auto;
 }
 
+/* ==========================================================================
+   Checkpoint E — Dizer Ticker Bar (terminal chrome) + DATA drawer
+   ========================================================================== */
+
+.ticker-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 8px;
+  background-color: var(--bg-panel);
+  border-bottom: 1px solid var(--border-dim);
+  font-family: var(--font-mono);
+  overflow: hidden;
+}
+
+.ticker-bar .ticker-switcher {
+  padding: 1px 6px;
+  gap: 0;
+}
+
+.ticker-bar .tb-symbol-input {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  width: 74px;
+}
+
+.tb-metrics {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.tb-metrics.tb-empty {
+  color: var(--text-muted);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+}
+
+.tb-metric {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.tb-label {
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.tb-value {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.tb-metric.tb-last .tb-value {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.tb-value.tb-up { color: var(--color-green); }
+.tb-value.tb-down { color: var(--color-red); }
+.tb-value.tb-flat { color: var(--text-primary); }
+.tb-value.tb-muted { color: var(--text-muted); }
+
+.tb-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.tb-feed {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9px;
+}
+
+.tb-feed-label {
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.tb-feed-label.tb-live { color: var(--color-green); }
+.tb-feed-label.tb-stale { color: #f59e0b; }
+.tb-feed-label.tb-error { color: var(--color-red); }
+.tb-feed-label.tb-off { color: var(--text-muted); }
+
+.tb-feed-icon.tb-live { color: var(--color-green); }
+.tb-feed-icon.tb-stale { color: #f59e0b; }
+.tb-feed-icon.tb-error { color: var(--color-red); }
+.tb-feed-icon.tb-off { color: var(--text-muted); }
+
+.data-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 7px;
+  background: var(--bg-subpanel);
+  border: 1px solid var(--border-mid);
+  border-radius: 2px;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.data-control:hover {
+  background: var(--bg-hover);
+  border-color: var(--color-cyan);
+}
+
+.data-control.open {
+  border-color: var(--color-cyan);
+  color: var(--color-cyan);
+}
+
+.tb-data-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+.data-control.tb-live .tb-data-dot { background: var(--color-green); }
+.data-control.tb-stale .tb-data-dot { background: #f59e0b; }
+.data-control.tb-error .tb-data-dot { background: var(--color-red); }
+.data-control.tb-off .tb-data-dot { background: var(--text-muted); }
+
+.tb-data-chips {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.tb-chip {
+  font-size: 8px;
+  font-weight: 700;
+  padding: 0 3px;
+  border-radius: 2px;
+  border: 1px solid var(--border-dim);
+  color: var(--text-muted);
+}
+.tb-chip.tb-live { color: var(--color-green); border-color: rgba(0, 200, 83, 0.45); }
+.tb-chip.tb-stale { color: #f59e0b; border-color: rgba(245, 158, 11, 0.5); }
+.tb-chip.tb-error { color: var(--color-red); border-color: rgba(255, 59, 48, 0.5); }
+.tb-chip.tb-off { color: var(--text-muted); border-color: var(--border-dim); }
+
+.tb-data-chev { color: var(--text-muted); }
+
+/* DATA overlay — hosts the existing DataSourcePanel surface.
+   It is an OVERLAY, not a strip: absolutely positioned under the ticker bar and above the
+   dock, so opening it never resizes or pushes the charts (the whole point of the cleanup).
+   Closing it changes no layout state, so maximize/dock arrangement is preserved. */
+.data-drawer {
+  position: absolute;
+  top: 30px; /* exactly below the 30px ticker bar */
+  right: 0;
+  z-index: 60;
+  width: 380px;
+  max-width: min(94vw, 380px);
+  max-height: calc(100vh - 30px - 18px); /* never covers the footer */
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-subpanel);
+  border: 1px solid var(--border-mid);
+  border-top: none;
+  border-right: none;
+  border-radius: 0 0 0 3px;
+  box-shadow: -10px 12px 28px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+
+.data-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 10px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border-dim);
+}
+
+.data-drawer-title {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--color-paper);
+}
+
+.data-drawer-close {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 1px solid var(--border-mid);
+  border-radius: 2px;
+  padding: 1px 6px;
+  cursor: pointer;
+}
+
+.data-drawer-close:hover {
+  color: var(--color-cyan);
+  border-color: var(--color-cyan);
+}
+
+.data-drawer-body {
+  overflow: auto;
+}
+.data-drawer-body .data-source-bar {
+  border-bottom: none;
+}
+
+/* The consolidated ticker bar replaces the old full-width L1 tape: reclaim the
+   vertical space by making the workspace own the whole remaining height. */
+
 /* Workspace center: chart grid + T&S */
 .ws-center {
   display: flex;
@@ -896,6 +1282,8 @@ html, body, #root {
   flex-direction: column;
   min-height: 0;
   gap: 2px;
+  /* Anchors the Settings overlay, which is a sibling of the chart toolbar. */
+  position: relative;
 }
 
 .ws-chart-row {
@@ -945,15 +1333,15 @@ html, body, #root {
 }
 
 /* ==========================================================================
-   M6 — Ticker Universe watchlist (monitored/armed + key levels)
+   MONITORING panel (Checkpoint C — dense ticker-universe watchlist)
    ========================================================================== */
 
-.univ-panel {
+.mon-panel {
   flex: 1;
   min-height: 0;
 }
 
-.univ-body {
+.mon-body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -961,32 +1349,7 @@ html, body, #root {
   background-color: var(--bg-panel);
 }
 
-.univ-add-row {
-  display: flex;
-  gap: 4px;
-  padding: 6px 6px 4px;
-}
-
-.univ-add-input {
-  flex: 1;
-  min-width: 0;
-  background-color: var(--bg-input);
-  border: 1px solid var(--border-mid);
-  border-radius: 2px;
-  color: var(--text-primary);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  padding: 2px 6px;
-  text-transform: uppercase;
-}
-
-.univ-add-input:focus {
-  outline: 1px solid var(--color-cyan);
-}
-
-.univ-add-btn {
+.mon-add-btn {
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -1002,11 +1365,11 @@ html, body, #root {
   cursor: pointer;
 }
 
-.univ-add-btn:hover {
+.mon-add-btn:hover {
   filter: brightness(1.15);
 }
 
-.univ-error {
+.mon-error {
   padding: 2px 8px 4px;
   font-family: var(--font-mono);
   font-size: 8px;
@@ -1015,13 +1378,48 @@ html, body, #root {
   color: var(--color-red);
 }
 
-.univ-list {
+.mon-table {
   display: flex;
   flex-direction: column;
-  padding: 2px 4px 4px;
+  padding: 0 4px 4px;
+  /* The table FITS its panel: no horizontal scrollbar. Columns shrink and ellipsize
+     instead of overflowing, and the grid below is responsive so essential controls stay
+     reachable at the narrow widths a Dockview panel can actually be dragged to. */
+  overflow-x: hidden;
+  min-width: 0;
 }
 
-.univ-empty {
+/* Column header — SYMBOL | LAST | RANGE | STATE | LEVELS | PAPER | TRACK */
+.mon-head,
+.mon-row {
+  display: grid;
+  grid-template-columns:
+    minmax(40px, 1.3fr)
+    minmax(38px, 0.8fr)
+    minmax(30px, 0.9fr)
+    minmax(44px, 1fr)
+    minmax(46px, 1.1fr)
+    minmax(54px, 1.4fr)
+    auto;
+  gap: 4px;
+  align-items: center;
+  min-width: 0;
+}
+
+.mon-head {
+  padding: 3px 6px 2px;
+  border-bottom: 1px solid var(--border-dim);
+}
+
+.mon-head-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text-secondary);
+}
+
+.mon-empty {
   padding: 14px 10px;
   font-family: var(--font-mono);
   font-size: 8.5px;
@@ -1030,53 +1428,96 @@ html, body, #root {
   text-align: center;
 }
 
-.univ-row {
+.mon-row {
+  padding: 8px 10px;
   border-bottom: 1px solid rgba(30, 34, 48, 0.6);
+  cursor: pointer;
+  user-select: none;
 }
 
-.univ-row-sel {
+.mon-row:hover {
+  background-color: var(--bg-hover);
+}
+
+.mon-row-sel {
+  background-color: var(--bg-active);
+  box-shadow: inset 2px 0 0 var(--color-cyan);
+}
+
+.mon-row-sel:hover {
   background-color: var(--bg-active);
 }
 
-.univ-row-top {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 4px;
-}
-
-.univ-sym-btn {
-  flex: 1;
+.mon-sym {
   min-width: 0;
-  text-align: left;
-  background: none;
-  border: none;
-  border-radius: 2px;
-  color: var(--text-primary);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  padding: 1px 3px;
-  cursor: pointer;
   overflow: hidden;
   text-overflow: ellipsis;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--text-primary);
 }
 
-.univ-sym-btn:hover {
-  background-color: var(--bg-hover);
-  color: #ffffff;
-}
-
-.univ-row-sel .univ-sym-btn {
+.mon-row-sel .mon-sym {
   color: var(--color-cyan);
 }
 
-.univ-cb {
+/* Derived display state — status ACCENTS, not filled badges */
+.mon-state {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+/*
+ * @deprecated TICKER-LEVEL ARMED STATE — DO NOT USE.
+ *
+ * Under the canonical terminology a TICKER is TRACKED / NOT TRACKED and a KEY LEVEL is
+ * ARMED / DISARMED, so a ticker-level "armed" state has no meaning and must not be
+ * presented. The RADAR derives its arming summary from `KeyLevel.armed` via
+ * `summarizeKeyLevels` instead (see `src/universe/keyLevels.ts`).
+ *
+ * Kept only so nothing that still references it breaks mid-migration; it has no markup.
+ */
+.mon-state-arm {
+  color: var(--color-paper);
+}
+
+.mon-state-mon {
+  color: var(--color-cyan);
+}
+
+.mon-state-off {
+  color: var(--text-muted);
+}
+
+/* Beta 0.1.7 — ARMED is the PRIMARY status when a symbol has armed key levels. Amber, matching
+   the proximity dot family, and heavier than the tracking states so the scanning order on a row
+   is: ARMED (can it trade?) before TRACKED (is data being kept?). */
+.mon-state-armed {
+  color: var(--color-paper);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+
+/* The read-only LEVEL summary is no longer a column: it moved into the RADAR row
+   tooltip so the day-range bar could have the width. Nothing was dropped. */
+
+.mon-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.mon-cb {
   display: inline-flex;
   align-items: center;
   gap: 2px;
   font-family: var(--font-mono);
-  font-size: 7.5px;
+  font-size: 7px;
   font-weight: 700;
   letter-spacing: 0.04em;
   color: var(--text-secondary);
@@ -1084,50 +1525,31 @@ html, body, #root {
   white-space: nowrap;
 }
 
-.univ-cb input[type='checkbox'] {
+.mon-cb input[type='checkbox'] {
   width: 10px;
   height: 10px;
   accent-color: var(--color-cyan);
   cursor: pointer;
 }
 
-.univ-cb-arm input[type='checkbox'] {
+/*
+ * @deprecated TICKER-LEVEL ARM CONTROL — DO NOT USE.
+ *
+ * Nothing arms a ticker any more. Arming permission belongs to a KEY LEVEL
+ * (`KeyLevel.armed`), and a ticker is merely TRACKED / NOT TRACKED, so there is no ARM
+ * checkbox to tint. Kept only so nothing that still references it breaks mid-migration;
+ * it has no markup. See `src/universe/types.ts` for the field deprecation.
+ */
+.mon-cb-arm input[type='checkbox'] {
   accent-color: var(--color-paper);
 }
 
-.univ-cb-arm input[type='checkbox']:disabled {
+.mon-cb-arm input[type='checkbox']:disabled {
   opacity: 0.35;
   cursor: not-allowed;
 }
 
-.univ-kl-toggle {
-  background: none;
-  border: 1px solid var(--border-mid);
-  border-radius: 2px;
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: 7.5px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  padding: 1px 5px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.univ-kl-toggle-has {
-  color: var(--color-paper);
-  border-color: var(--color-paper);
-}
-
-.univ-kl-toggle-open {
-  background-color: var(--bg-subpanel);
-}
-
-.univ-kl-toggle:hover {
-  background-color: var(--bg-hover);
-}
-
-.univ-del-btn {
+.mon-del-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1138,74 +1560,12 @@ html, body, #root {
   border-radius: 2px;
   color: var(--text-muted);
   cursor: pointer;
+  padding: 0;
 }
 
-.univ-del-btn:hover {
+.mon-del-btn:hover {
   color: var(--color-red);
   background-color: var(--bg-hover);
-}
-
-.univ-kl-editor {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 4px 4px 5px 10px;
-  background-color: var(--bg-subpanel);
-  border-top: 1px solid var(--border-dim);
-}
-
-.univ-kl-row,
-.univ-kl-add {
-  display: grid;
-  grid-template-columns: 64px 1fr 14px 16px;
-  gap: 3px;
-  align-items: center;
-}
-
-.univ-kl-input {
-  min-width: 0;
-  background-color: var(--bg-input);
-  border: 1px solid var(--border-dim);
-  border-radius: 2px;
-  color: var(--text-primary);
-  font-family: var(--font-mono);
-  font-size: 9px;
-  padding: 1px 4px;
-}
-
-.univ-kl-input:focus {
-  outline: 1px solid var(--color-cyan);
-}
-
-.univ-kl-price {
-  text-align: right;
-}
-
-.univ-kl-label {
-  color: var(--text-secondary);
-}
-
-.univ-kl-enabled {
-  width: 11px;
-  height: 11px;
-  accent-color: var(--color-cyan);
-  cursor: pointer;
-}
-
-.univ-kl-add-btn {
-  justify-content: center;
-  padding: 2px 4px;
-}
-
-.univ-foot {
-  padding: 5px 8px;
-  font-family: var(--font-mono);
-  font-size: 7px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  color: var(--text-muted);
-  text-align: center;
-  border-top: 1px solid var(--border-dim);
 }
 
 /* Capability supply pill (LIVE / DELAYED / STALE / UNAVAILABLE / WAITING / LOADING) */
@@ -1238,75 +1598,407 @@ html, body, #root {
   min-height: 24px;
 }
 
-/* Time & Sales */
+/* Time & Sales — dense tape (Checkpoint D) */
 .tns-panel {
-  flex: none;
-  min-height: 150px;
-  max-height: 190px;
+  flex: 1;
+  min-height: 0;
+}
+
+/* NO `.tns-head-right` ANY MORE. The panel header is gone (no title, no close control, no
+   reserved row), and the count, the pace and the feed-health dot moved INTO the tape's
+   column row — content, not chrome. */
+
+.tns-cnt {
+  font-size: 8.5px;
+  color: var(--text-muted);
+}
+
+.tns-body-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background-color: var(--bg-panel);
 }
 
 .tns-body {
-  flex: 1;
-  overflow-y: auto;
-  overflow-x: hidden;
+  position: absolute;
+  inset: 0;
+  overflow: auto;
   background-color: var(--bg-panel);
 }
 
 .tns-table {
-  border-spacing: 0;
+  display: flex;
+  flex-direction: column;
+  /* A COMPANION TAPE, not a peer panel. The floor is deliberately small: this strip lives
+     beside the depth ladder and must stay narrow enough that L2 remains the major panel.
+     The layout pass targets the tape at 15-20% of the bottom row. */
+  min-width: 118px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
-.tns-table th {
+/* THREE tracks: PRICE (flexible) | SIZE (auto) | status (auto). The trailing `auto`
+   carries the count / pace / health cluster that used to live in the title bar, so it
+   reuses the column row instead of reserving a strip of its own.
+
+   The SIZE track is `auto` rather than a fixed em: at this width a fixed column would be
+   mostly empty space, and every pixel spent on an empty track is a pixel not given to the
+   depth ladder next door. */
+.tns-cols,
+.tns-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  column-gap: 5px;
+  align-items: center;
+  padding: 0 5px;
+}
+
+/* EXPLICIT PLACEMENT, on purpose. `.tns-block` is a grid item placed before its siblings
+   (it must paint behind them), so leaving the rest to auto-placement would depend on the
+   auto-placement algorithm skipping the occupied tracks. Naming every cell keeps the
+   column the data sits in and the column the block spans provably the same, in both the
+   column row and the print rows. */
+.tns-cols > *,
+.tns-row > * {
+  grid-row: 1;
+}
+
+.tns-block {
+  grid-column: 1 / 3;
+}
+
+.tns-price {
+  grid-column: 1;
+}
+
+.tns-size {
+  grid-column: 2;
+  text-align: right;
+}
+
+.tns-cols-status {
+  grid-column: 3;
+}
+
+.tns-cols {
   position: sticky;
   top: 0;
   z-index: 2;
-  font-size: 9px;
-  padding: 3px 8px;
+  height: 18px;
+  background: var(--bg-subpanel);
+  border-bottom: 1px solid var(--border-dim);
+  color: var(--text-muted);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
 }
 
-.tns-table td {
-  padding: 2px 8px;
+/* Print count, tape pace and feed health, folded into the column row. One compact cluster,
+   no reserved strip: the tape still begins at the top of the pane. */
+.tns-cols-status {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+/* TAPE CONTROLS — mode (ALL / SIG) and sensitivity (L / N / H). A compact sticky row under
+   the column row, so the tape still begins at the very top of the pane. */
+.tns-controls {
+  position: sticky;
+  top: 18px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  height: 18px;
+  padding: 0 6px;
+  background: var(--bg-subpanel);
+  border-bottom: 1px solid var(--border-dim);
+}
+
+.tns-mode,
+.tns-sens {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.tns-controls-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tns-mode-btn,
+.tns-sens-btn,
+.tns-pause-btn {
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid var(--border-dim);
+  border-radius: 2px;
+  padding: 1px 5px;
+  cursor: pointer;
+}
+
+.tns-mode-btn:hover,
+.tns-sens-btn:hover,
+.tns-pause-btn:hover {
+  color: var(--text-primary);
+  border-color: var(--border-mid);
+}
+
+.tns-mode-btn.active,
+.tns-sens-btn.active,
+.tns-pause-btn.active {
+  color: var(--color-cyan);
+  border-color: rgba(56, 189, 248, 0.45);
+  background: var(--color-cyan-bg);
+}
+
+/* Paused is an amber state (a mode, not a feed-health signal). */
+.tns-pause-btn.active {
+  color: #ffb300;
+  border-color: rgba(255, 179, 0, 0.45);
+  background: rgba(255, 179, 0, 0.12);
+}
+
+.tns-signone {
+  padding: 10px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.tns-row {
+  height: 17px;
   font-size: 10px;
-}
-
-.tns-row td {
-  border-bottom: 1px solid rgba(30, 34, 48, 0.6);
-}
-
-.tns-row:hover td {
-  background-color: var(--bg-hover);
+  border-bottom: 1px solid rgba(30, 34, 48, 0.55);
 }
 
 .tns-right {
   text-align: right;
 }
 
-.tns-time {
-  color: var(--text-muted);
-}
+/* NO TICK TINTING. `.tns-price.up` / `.tns-price.down` are gone: they painted the price
+   green/red versus the previous print, borrowing the same two colours for a DIFFERENT
+   fact from the quote-relative side, which produced rows that were both red and green at
+   once. The tick is still real and still shown — in the row tooltip.
+
+   `.tns-time` and `.tns-ex` are gone too, along with the `.tns-side` label column. The
+   millisecond clock, the venue acronym and the two-letter `AT` label all moved into the
+   row tooltip. They were real facts and they are still rendered — they simply no longer
+   occupy a third of a strip whose whole job is to be scannable in one glance. */
 
 .tns-price {
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text-primary);
+  white-space: nowrap;
 }
 
 .tns-size {
   color: var(--text-secondary);
+  white-space: nowrap;
 }
 
-.tns-ex {
-  color: var(--text-muted);
+/* ==========================================================================
+   TIME & SALES - COLOUR COMES FROM SIGNIFICANCE, NOT FROM QUOTE SIDE
+
+   ORDINARY PRINTS ARE NEUTRAL. Quote-side classification (at ask / at bid / between /
+   indeterminate) is still computed and still shown in the row TOOLTIP, but it no longer
+   paints the row: colouring every print by it turned the tape into red/green noise.
+
+   Colour now marks only what is worth looking at:
+     .sig-significant  an unusually large individual print (robust size z-score)
+     .sig-burst        a fast SAME-SIDE sequence (multiple prints, material volume)
+   Each carries a tone:
+     .tone-buy / .tone-sell   a real, classified direction
+     .tone-neutral            a large print with NO reliable side — emphasised in MAGNITUDE
+                              only, never dressed in a direction it does not have
+
+   `--tns-wash` is set by the significance level (never by the quote side), and the digits
+   take the hue only when there IS a highlight. `tier-N` still widens/deepens the magnitude
+   BLOCK and thickens the digits — a channel independent of colour.
+   ========================================================================== */
+
+.tns-row {
+  --tns-hue: 110 118 140;
+  --tns-on: 154 161 184;
+  --tns-wash: 0;
+  background-color: rgb(var(--tns-hue) / var(--tns-wash, 0));
 }
 
-/* Level 2 DOM */
+/* SIGNIFICANT — an unusually large individual print. Restrained tint. */
+.tns-row.sig-significant.tone-buy {
+  --tns-hue: 0 200 83;
+  --tns-on: 92 232 138;
+  --tns-wash: 0.14;
+}
+.tns-row.sig-significant.tone-sell {
+  --tns-hue: 255 59 48;
+  --tns-on: 255 122 112;
+  --tns-wash: 0.14;
+}
+.tns-row.sig-significant.tone-neutral {
+  --tns-hue: 148 163 184;
+  --tns-on: 203 213 225;
+  --tns-wash: 0.16;
+}
+
+/* BURST — a fast same-side sequence. The strongest tint on the tape. */
+.tns-row.sig-burst.tone-buy {
+  --tns-hue: 0 200 83;
+  --tns-on: 92 232 138;
+  --tns-wash: 0.34;
+}
+.tns-row.sig-burst.tone-sell {
+  --tns-hue: 255 59 48;
+  --tns-on: 255 122 112;
+  --tns-wash: 0.34;
+}
+.tns-row.sig-burst.tone-neutral {
+  --tns-hue: 148 163 184;
+  --tns-on: 203 213 225;
+  --tns-wash: 0.22;
+}
+
+/* Digits take the highlight hue only for a highlighted row; ordinary stays neutral. */
+.tns-row.sig-significant .tns-price,
+.tns-row.sig-significant .tns-size,
+.tns-row.sig-burst .tns-price,
+.tns-row.sig-burst .tns-size {
+  color: rgb(var(--tns-on));
+}
+
+.tns-row.sig-normal .tns-price {
+  color: var(--text-primary);
+}
+
+.tns-row.sig-normal .tns-size {
+  color: var(--text-secondary);
+}
+
+/* The newest print keeps a cyan hairline for "this row just landed" — a third colour, a
+   fact unrelated to side, and on exactly ONE row, so it can never form a run of its own. */
+.tns-row.newest {
+  box-shadow: inset 2px 0 0 rgba(56, 189, 248, 0.55);
+}
+
+.tns-row.newest .tns-price {
+  font-weight: 800;
+}
+
+.tns-block {
+  z-index: 0;
+  align-self: stretch;
+  justify-self: start;
+  width: calc(var(--tns-w, 0) * 100%);
+  min-width: 2px;
+  border-radius: 1px;
+  pointer-events: none;
+}
+
+/* Block alpha steps with the same tier, so a big print is both wider AND deeper. The hue
+   comes from `--tns-hue`, which the side class already resolved, so ONE set of four rules
+   covers every side and cannot drift out of step with the row wash or the digits.
+
+   NEUTRAL IS NOT A SPECIAL CASE ANY MORE. A large print between the quotes still reads as
+   large, because width and tier are unchanged — only its hue is grey. */
+.tns-block.band-0 {
+  background-color: rgb(var(--tns-hue, 154 161 184) / 0.24);
+}
+
+.tns-block.band-1 {
+  background-color: rgb(var(--tns-hue, 154 161 184) / 0.42);
+}
+
+.tns-block.band-2 {
+  background-color: rgb(var(--tns-hue, 154 161 184) / 0.64);
+}
+
+.tns-block.band-3 {
+  background-color: rgb(var(--tns-hue, 154 161 184) / 0.94);
+}
+  /* Text sits above its own block; only the block is behind. */
+.tns-price,
+.tns-size {
+  z-index: 1;
+}
+
+.tns-live-chip {
+  position: absolute;
+  bottom: 6px;
+  right: 8px;
+  z-index: 5;
+  padding: 2px 8px;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  border-radius: 2px;
+  background: rgba(20, 24, 40, 0.92);
+  color: var(--color-cyan);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.tns-live-chip:hover {
+  background: rgba(56, 189, 248, 0.15);
+}
+
+/* ==========================================================================
+   LEVEL 2 - PAIRED DOM, NO TITLE BAR, LIQUIDITY HEATMAP
+
+   NO HEADER. There is no `LEVEL 2` label, no close control and no reserved row. The one
+   row above the levels is the COLUMN row, which is content, and it carries the freshness
+   age and the feed-health dot that used to live in the title bar.
+
+   TWO CHANNELS, TWO QUESTIONS, NO OVERLAP:
+
+     COLOUR   WHICH SIDE. GREEN is the bid half, RED is the ask half. The hue never varies
+              with price or size, so the answer to "where are the big bids?" is the same
+              green everywhere, just larger and stronger where the liquidity is.
+
+     GEOMETRY HOW MUCH DISPLAYED LIQUIDITY. Each half owns a `.l2-fill` field whose
+              HORIZONTAL SPAN is that level's share of its half on a logarithmic ladder
+              (`depthIntensity.ts`) and whose OPACITY steps with how unusual the size is for
+              the book currently on screen. An exceptional level fills most of its half and
+              saturates; an ordinary one is a restrained sliver.
+
+   PRICE IS NOT COLOUR. Two different prices on the same side look the SAME, because the
+   hue answers "bid or ask". Prices are separated by row position, alignment, tabular digits
+   and the mid/spread rule - never by assigning each level its own hue.
+
+   ONE HUE, ONE FACT. Green and red here mean exactly what they mean on the tape: green is
+   the bid side / a print at the ask, red is the ask side / a print at the bid. The two
+   panels never contradict each other.
+   ========================================================================== */
+
 .l2-panel {
   flex: 1;
   min-height: 0;
 }
 
+.l2-age {
+  font-size: 8.5px;
+  white-space: nowrap;
+}
+
 .l2-body {
   flex: 1;
-  overflow-y: auto;
+  min-height: 0;
+  overflow: auto;
   background-color: var(--bg-panel);
 }
 
@@ -1314,67 +2006,169 @@ html, body, #root {
   display: flex;
   flex-direction: column;
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  /* Compact: fits the Dockview panel floor (200px) so the book never needs an internal
+     horizontal scrollbar. Columns shrink and the price columns are tightened below. */
+  min-width: 190px;
+  min-height: 100%;
+}
+
+/* Six tracks: SIZE (flexible) | PRICE (fixed) | divider | PRICE (fixed) | SIZE
+   (flexible) | ORD (only when the feed supplied counts) | status. The SIZE tracks are the
+   flexible ones precisely so a depth field can occupy most of its half — a fixed-em size
+   column is what used to cap the bar at a hairline around the digits.
+
+   The trailing `auto` carries the age + health cluster, so it reuses the column row rather
+   than reserving a strip of its own. */
+.l2-cols,
+.l2-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4.2em 1px 4.2em minmax(0, 1fr) auto;
+  column-gap: 3px;
+  align-items: center;
+  padding: 0 4px;
+}
+
+.l2-cols.with-orders,
+.l2-row.with-orders {
+  grid-template-columns: minmax(0, 1fr) 4.2em 1px 4.2em minmax(0, 1fr) 2em auto;
+}
+
+/* EXPLICIT PLACEMENT, on purpose. `.l2-fill` is placed before its siblings so it paints
+   behind them; leaving the remaining cells to auto-placement would depend on the
+   auto-placement algorithm skipping occupied tracks. Naming every cell keeps "the track the
+   SIZE digits sit in" and "the tracks the bid field spans" provably the same. */
+.l2-cols > *,
+.l2-row > * {
+  grid-row: 1;
+}
+
+/* The bid half is tracks 1-2 (SIZE + PRICE); the ask half is tracks 4-5. Symmetric, so a
+   block on one side is exactly as long as the same width on the other. */
+.l2-fill-bid {
+  grid-column: 1 / 3;
+}
+
+.l2-fill-ask {
+  grid-column: 4 / 6;
+}
+
+.l2-size.bid-side {
+  grid-column: 1;
+}
+
+.l2-price.bid-side {
+  grid-column: 2;
+}
+
+.l2-cols-divider,
+.l2-divider {
+  grid-column: 3;
+}
+
+.l2-price.ask-side {
+  grid-column: 4;
+}
+
+.l2-size.ask-side {
+  grid-column: 5;
+}
+
+.l2-orders {
+  grid-column: 6;
+}
+
+.l2-cols-status {
+  grid-column: 7;
+}
+
+.l2-cols:not(.with-orders) .l2-cols-status {
+  grid-column: 6;
 }
 
 .l2-cols {
-  display: grid;
-  grid-template-columns: 1fr 70px 42px;
-  gap: 4px;
-  padding: 3px 8px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 18px;
   background: var(--bg-subpanel);
+  border-bottom: 1px solid var(--border-dim);
   color: var(--text-muted);
   font-size: 8px;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  position: sticky;
-  top: 0;
+  letter-spacing: 0.07em;
+}
+
+/* Age + feed health, folded into the column row. No reserved strip: the book still begins
+   at the very top of the pane. */
+.l2-cols-status {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  min-width: 0;
+  white-space: nowrap;
 }
 
 .l2-cols-right {
   text-align: right;
 }
 
+.l2-cols-divider {
+  border-left: 1px solid var(--border-dim);
+}
+
+/* The recovered vertical space goes to levels, not to padding: rows share the pane's
+   height between them and grow until they hit a comfortable maximum, so removing the title
+   bar adds readable levels instead of empty air. */
+.l2-rows {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
 .l2-row {
-  display: grid;
-  grid-template-columns: 1fr 70px 42px;
-  gap: 4px;
-  padding: 2px 8px;
+  flex: 1 1 auto;
+  min-height: 15px;
+  max-height: 24px;
   font-size: 10px;
-  border-bottom: 1px solid rgba(30, 34, 48, 0.5);
 }
 
-.l2-row.ask .l2-price {
-  color: var(--color-red-hover);
-}
+/* THE INSIDE MARKET, as a quiet separator and a brightness step - never as a signal. No
+   cyan bar, no arrow, no colour that means "something happened". Just hairline rules above
+   and below, and brighter digits on the two prices that set the spread.
 
-.l2-row.bid .l2-price {
-  color: var(--color-green-hover);
-}
-
+   The best row deliberately does NOT get a stronger liquidity wash. Brightness there would
+   be indistinguishable from "this level is large", and the inside market is usually NOT the
+   largest level in the book - borrowing the magnitude channel to mark it would make the
+   heatmap lie. Emphasis lives in the hairline and the price digits only. */
 .l2-row.best {
-  outline: 1px solid rgba(56, 189, 248, 0.35);
-  background-color: var(--bg-active);
+  box-shadow:
+    inset 0 1px 0 var(--border-bright),
+    inset 0 -1px 0 var(--border-bright);
 }
 
-.l2-size {
-  text-align: right;
-  color: var(--text-secondary);
-}
-
-.l2-orders {
-  text-align: right;
-  color: var(--text-muted);
-}
-
+/* MID / SPREAD: extremely compact, pinned to the bottom of the book. */
 .l2-mid {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 3px 8px;
+  justify-content: flex-end;
+  gap: 6px;
+  height: 15px;
+  padding: 0 8px;
   background-color: var(--bg-input);
   border-top: 1px solid var(--border-dim);
-  border-bottom: 1px solid var(--border-dim);
-  font-size: 11px;
+  font-size: 8.5px;
+}
+
+.l2-mid-label {
+  color: var(--text-muted);
+  font-size: 7.5px;
+  letter-spacing: 0.08em;
 }
 
 .l2-mid-price {
@@ -1384,5 +2178,739 @@ html, body, #root {
 
 .l2-mid-spread {
   color: var(--text-muted);
+  font-size: 8px;
+}
+
+.l2-divider {
+  align-self: stretch;
+  background-color: var(--border-mid);
+}
+
+/* --- THE LIQUIDITY HEATMAP FIELD ------------------------------------------
+   Two layers per half, both keyed to real numbers, neither a trading judgement:
+
+     `l2-fill-bid` / `l2-fill-ask`  WHICH SIDE. GREEN for the bid half, RED for the ask
+                                    half. Fixed. It never varies with price or size.
+     .band-N                        HOW UNUSUAL this size is for the book on screen right
+                                    now. Sets the opacity of BOTH layers.
+     --l2-w                         ...and the WIDTH of the block, as a fraction of the
+                                    half. Written by the component from
+                                    `visibleDepthIntensity`.
+
+     background-color   the side WASH, spanning the WHOLE half regardless of size. A thin
+                        level is still recognisably on the green or the red side, which is
+                        what makes the panel readable in peripheral vision.
+     background-image   the liquidity BLOCK, in the same hue at a higher alpha, sized to
+                        `--l2-w` and anchored at the OUTSIDE edge so bids grow left-to-right
+                        and asks right-to-left, leaving the centre divider clean.
+
+   THE HEATMAP READS AS: green means bid, red means ask, and the bigger and stronger the
+   field, the more displayed liquidity is sitting there. Nothing about it says the
+   liquidity will stay, and nothing about it names a buyer or a seller.
+
+   Only elements that actually carry a level get a wash at all: `[data-band]` is present on
+   exactly those, so an empty half of a row stays fully transparent instead of borrowing a
+   side colour it has no level for.
+   ========================================================================== */
+
+.l2-fill {
+  z-index: 0;
+  align-self: stretch;
+  /* MUST STRETCH across its grid area. The block is painted as a background image sized to
+     `--l2-w` of THIS element, so the element has to BE the whole half. `justify-self:
+     start` / `end` would shrink it to its (empty) content width of zero, and a 100% of zero
+     is a block that never appears — a silent failure with no visual symptom at all. */
+  justify-self: stretch;
+  border-radius: 1px;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+.l2-fill-bid {
+  grid-row: 1;
+  --l2-hue: 0 200 83;
+  /* Anchored at the OUTSIDE (left) edge: bids grow inward, leaving the centre clean. */
+  background-position: 0 0;
+  background-size: calc(var(--l2-w, 0) * 100%) 100%;
+}
+
+.l2-fill-ask {
+  grid-row: 1;
+  --l2-hue: 255 59 48;
+  /* Anchored at the OUTSIDE (right) edge: asks grow inward, mirroring the bid side. */
+  background-position: 100% 0;
+  background-size: calc(var(--l2-w, 0) * 100%) 100%;
+}
+
+/* THE WASH AND THE BLOCK. Both take their hue from the side class above and their strength
+   from the band below, so "which side" and "how much" can never leak into each other. The
+   channels are space-separated so they compose with a slash alpha inside `rgb()`. */
+.l2-fill[data-band] {
+  background-color: rgb(var(--l2-hue) / var(--l2-wash));
+  background-image: linear-gradient(
+    to right,
+    rgb(var(--l2-hue) / var(--l2-alpha)),
+    rgb(var(--l2-hue) / var(--l2-alpha))
+  );
+}
+
+/* THE SIZE LADDER. `band-N` comes from `visibleDepthIntensity` and means "how unusual is
+   this size for the book on screen right now" — NOT how unusual it is for the instrument,
+   and emphatically not a trading judgement. It touches OPACITY only; the WIDTH comes from
+   the log ladder via `--l2-w`.
+
+   Both numbers step together and both are restrained at the bottom: an ordinary level is a
+   subtle green or red sliver on a barely-tinted half, while an exceptional level is a
+   near-solid block on a clearly tinted half. The wash stays well below the block alpha at
+   every tier, so the BLOCK — not the row background — carries the magnitude. */
+.l2-fill.band-0 {
+  --l2-alpha: 0.3;
+  --l2-wash: 0.05;
+}
+
+.l2-fill.band-1 {
+  --l2-alpha: 0.48;
+  --l2-wash: 0.08;
+}
+
+.l2-fill.band-2 {
+  --l2-alpha: 0.68;
+  --l2-wash: 0.13;
+}
+
+.l2-fill.band-3 {
+  --l2-alpha: 0.92;
+  --l2-wash: 0.22;
+}
+
+/* Text sits above its own field; only the field is behind. */
+.l2-size,
+.l2-price,
+.l2-orders {
+  position: relative;
+  z-index: 1;
+}
+
+.l2-price {
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.l2-price.bid-side {
+  text-align: right;
+}
+
+.l2-price.ask-side {
+  text-align: left;
+}
+
+/* The SIZE digits sit ON the liquidity field, so they stay a quiet neutral: a saturated
+   number on a saturated field is harder to read, and the magnitude is already carried by
+   the block behind them. PRICE is the brighter of the two because it is the anchor a trader
+   scans down. */
+.l2-size {
+  font-size: 9.5px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.l2-size.bid-side,
+.l2-size.ask-side {
+  text-align: right;
+}
+
+.l2-orders {
+  text-align: right;
+  color: var(--text-muted);
+  font-size: 8.5px;
+}
+
+/* ==========================================================================
+   M7 — Key Levels: chart toolbar, H-LINE tool, level inspector
+   ========================================================================== */
+
+.ws-chart-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 10px;
+  background: var(--bg-subpanel);
+  border-bottom: 1px solid var(--border-dim);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.ws-chart-tools-title {
+  color: var(--color-paper);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  font-size: 10px;
+}
+
+.ws-chart-tools-symbol {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.ws-chart-tools-count {
+  color: var(--text-muted);
+  min-width: 18px;
+  text-align: center;
+  font-size: 11px;
+}
+
+.ws-chart-tools-count.has {
+  color: var(--color-paper);
+}
+
+/* ---- Ctrl+B manual historical backfill status line --------------------------
+   A single status row directly under the chart tools: it must read at a glance
+   without stealing attention from the charts, and it must never become a modal
+   (a retry may NOT disturb a drag, a pane resize or a paper position). One
+   colour per phase so "still running", "no data" and "error" are never confused.
+   ---------------------------------------------------------------------------- */
+.ws-backfill-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  min-height: 26px;
+  padding: 4px 10px;
+  background: var(--bg-subpanel);
+  border-bottom: 1px solid var(--border-dim);
+  border-left: 2px solid var(--color-cyan);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-secondary);
+}
+
+.ws-backfill-status .ws-backfill-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: inherit;
+}
+
+.ws-backfill-status.requested,
+.ws-backfill-status.loading {
+  border-left-color: var(--color-cyan);
+  color: var(--color-cyan);
+}
+
+.ws-backfill-status.completed {
+  border-left-color: var(--color-green);
+  color: var(--color-green);
+}
+
+/* No history available is a real answer, not a failure: amber, distinct from red. */
+.ws-backfill-status.empty {
+  border-left-color: var(--color-paper);
+  color: var(--color-paper);
+}
+
+.ws-backfill-status.failed {
+  border-left-color: var(--color-red);
+  color: var(--color-red);
+}
+
+.ws-backfill-retry,
+.ws-backfill-dismiss {
+  flex: none;
+  height: 18px;
+  padding: 0 7px;
+  background: transparent;
+  border: 1px solid var(--border-mid);
+  border-radius: 3px;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
   font-size: 9px;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.ws-backfill-dismiss {
+  padding: 0 6px;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.ws-backfill-retry:hover,
+.ws-backfill-dismiss:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-bright);
+  color: var(--text-primary);
+}
+
+/* The always-visible affordance for the ticker shortcut. Not a button: the entry overlay
+   is opened by typing or Ctrl+K from anywhere, so this is a HINT, styled as a keycap. */
+.ws-symbol-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 9px;
+  border: 1px solid var(--border-dim);
+  border-radius: 3px;
+  color: var(--text-muted);
+  font-size: 9.5px;
+  letter-spacing: 0.05em;
+  cursor: default;
+}
+
+.ws-symbol-hint kbd {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 800;
+  color: var(--color-cyan);
+  background: var(--bg-input);
+  border: 1px solid var(--border-mid);
+  border-radius: 3px;
+  padding: 1px 5px;
+}
+
+.hline-toggle {
+  background: var(--bg-input);
+  border: 1px solid var(--border-mid);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 4px 12px;
+  min-height: 24px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.hline-toggle:hover {
+  background: var(--bg-hover);
+  color: var(--color-cyan);
+  border-color: var(--color-cyan);
+}
+
+.hline-toggle.active {
+  background: rgba(56, 189, 248, 0.15);
+  color: var(--color-cyan);
+  border-color: var(--color-cyan);
+  box-shadow: 0 0 6px rgba(56, 189, 248, 0.35);
+}
+
+.chart-indicator-readouts {
+  position: absolute;
+  top: 20px;
+  left: 7px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  pointer-events: none;
+  font: 700 8px var(--font-mono);
+}
+
+/* 1-MINUTE CANDLE INSPECTOR
+   ---------------------------------------------------------------------------
+   The existing chart already had a crosshair, a time badge on the axis and a
+   price tag on the right rail. This extends that with the numbers a reader
+   needs in order to CHECK a bar rather than take its word: raw volume, the
+   interesting-volume verdict and the ratio that produced it, and RVOL with its
+   own status.
+
+   Deliberately an overlay rather than a fourth pane. It must not be able to
+   change the pane geometry (the panes are now user-resizable, and a readout
+   that resized itself would fight the user's own choice), and it must cost
+   nothing while the pointer is away from the chart.
+
+   `pointer-events: auto` is the opposite of `.chart-indicator-readouts`, and
+   that is intentional: the rows must not be selectable, but the block does have
+   to swallow its own pointer events so hovering the readout cannot move the
+   crosshair to a bar underneath it. The JSX stops propagation on top of this. */
+.chart-candle-inspect {
+  position: absolute;
+  z-index: 4;
+  width: 170px;
+  padding: 4px 5px 5px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 3px;
+  background: rgba(11, 12, 17, 0.94);
+  font: 400 8.5px/1.45 var(--font-mono);
+  color: var(--text-secondary);
+  pointer-events: auto;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.chart-candle-inspect-row {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.chart-candle-inspect-row.wrap {
+  white-space: normal;
+}
+
+.chart-candle-inspect-row > span:first-child {
+  flex: 0 0 30px;
+  color: rgba(148, 163, 184, 0.62);
+  letter-spacing: 0.04em;
+}
+
+.chart-candle-inspect-row b {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.chart-candle-inspect-row i {
+  font-style: normal;
+  color: var(--text-muted);
+}
+
+/* The head row is the bar's identity: which candle, and whether it is still
+   being formed. A forming bar's numbers are a live reading, not a closed fact,
+   and the readout says so rather than letting a partial volume be read as a
+   final one. */
+.chart-candle-inspect-row.head {
+  justify-content: space-between;
+  margin-bottom: 2px;
+  padding-bottom: 2px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  color: var(--color-cyan);
+  font-weight: 700;
+}
+
+/* NORMAL vs INTERESTING — exactly the two states the bars themselves use, so
+   the readout and the histogram cannot disagree. Amber matches the
+   interesting-volume fill; nothing here is directional. */
+.chart-candle-inspect-row.flag b {
+  color: #fbbf24;
+}
+
+.chart-candle-inspect-row.dim {
+  color: var(--text-muted);
+}
+
+/* An RVOL reading that is not a genuine time-of-day comparison — a thin
+   baseline, or the fallback method — is called out rather than printed as if
+   it were normal. This is the only place in the chart where a value is allowed
+   to look "wrong", and it is doing so because the alternative was showing 1.0
+   for a point that had no baseline at all. */
+.chart-candle-inspect-row.warn i {
+  color: #fbbf24;
+}
+
+.chart-indicator-readout {
+  padding: 2px 5px;
+  border: 1px solid var(--border-mid);
+  border-radius: 2px;
+  background: rgba(11, 12, 17, 0.88);
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.chart-indicator-readout.vwap {
+  border-color: rgba(56, 189, 248, 0.58);
+  color: #7dd3fc;
+}
+
+.chart-indicator-readout.atr {
+  border-color: rgba(203, 213, 225, 0.36);
+  color: #cbd5e1;
+}
+
+.chart-indicator-menu {
+  position: absolute;
+  z-index: 8;
+  width: 154px;
+  padding: 5px;
+  border: 1px solid var(--border-mid);
+  border-radius: 3px;
+  background: var(--bg-subpanel);
+  box-shadow: 0 5px 18px rgba(0, 0, 0, 0.55);
+  font-family: var(--font-mono);
+}
+
+.chart-indicator-menu-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 5px 5px;
+  border-bottom: 1px solid var(--border-dim);
+  color: var(--text-muted);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+/* The VWAP value is no longer printed on the chart (the line is the readout); it lives
+   here, one right-click away, so it costs no permanent chart space. */
+.chart-indicator-menu-vwap-value {
+  color: var(--text-secondary);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+.chart-indicator-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  margin-top: 3px;
+  padding: 5px;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--text-primary);
+  font: 9px var(--font-mono);
+  text-align: left;
+  cursor: pointer;
+}
+
+.chart-indicator-menu-item:hover {
+  background: var(--bg-hover);
+  color: var(--color-cyan);
+}
+
+.chart-indicator-menu-item span {
+  width: 11px;
+  color: var(--color-cyan);
+  font-weight: 700;
+}
+
+.ws-chart-tools-hint {
+  color: var(--text-muted);
+  font-size: 8px;
+  letter-spacing: 0.05em;
+  margin-left: auto;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------------------------------------------------------------------------
+   The compact market-session chip that used to live in the chart-tools strip is
+   GONE. The system footer at the bottom of the window now carries the ET clock,
+   the session phase, the time to the next session event and the DATA health, all
+   from the same `sessionFor` classifier. Two widgets stating the same fact in two
+   places was precisely the clutter this polish pass removes; the footer is the
+   single home for system state.
+   --------------------------------------------------------------------------- */
+
+/* RESET LAYOUT — quiet, always-available workspace control. */
+
+/* Pre-market availability badge in each chart header. Reports the count of REAL
+   pre-market bars loaded for the newest ET day; a hollow, muted style when the
+   feed supplied none, so an empty pre-market is never mistaken for hidden data. */
+.chart-pre-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 14px;
+  padding: 0 5px;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  border-radius: 2px;
+  background: rgba(56, 189, 248, 0.1);
+  color: #7dd3fc;
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  cursor: help;
+}
+
+.chart-pre-badge-empty {
+  border-style: dashed;
+  border-color: var(--border-mid);
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.ws-reset-layout {
+  flex: none;
+  height: 24px;
+  padding: 0 10px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-mid);
+  border-radius: 3px;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.ws-reset-layout:hover {
+  color: var(--color-cyan);
+  border-color: rgba(56, 189, 248, 0.5);
+}
+
+/* Fullscreen toggle — same chrome as RESET LAYOUT, with an active state while fullscreen. */
+.ws-fullscreen-toggle {
+  flex: none;
+  height: 24px;
+  padding: 0 10px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-mid);
+  border-radius: 3px;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.ws-fullscreen-toggle:hover {
+  color: var(--color-cyan);
+  border-color: rgba(56, 189, 248, 0.5);
+}
+
+.ws-fullscreen-toggle.active {
+  color: var(--color-cyan);
+  border-color: rgba(56, 189, 248, 0.5);
+  background: var(--color-cyan-bg);
+}
+
+/* Floating level inspector (HTML overlay above the SVG). */
+.kl-inspector {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 152px;
+  padding: 5px 6px;
+  background: var(--bg-subpanel);
+  border: 1px solid rgba(245, 158, 11, 0.6);
+  border-radius: 3px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+  font-family: var(--font-mono);
+}
+
+/* BUG 1 FIX: the inspector background is transparent to pointer events so a
+   key-level drag hitband underneath stays clickable. Only the real controls
+   opt back in — rows, labels and the title deliberately do not, so no part of
+   the inspector can swallow a chart gesture. Interactive descendants inherit
+   `auto` from their own rule even though their wrapper row does not. */
+.kl-inspector button,
+.kl-inspector input,
+.kl-inspector select,
+.kl-inspector textarea {
+  pointer-events: auto;
+}
+
+/* BUG 1 FIX (clipping). `.chart-svg-wrap` is `overflow: hidden` and a Dockview
+   panel can be resized to its 120px minimum, so an inspector anchored at
+   `top: 4px` grows straight out of the visible plot and its bottom row — ARM /
+   DISARM and DELETE — became unreachable. Cap the height and let it scroll so
+   every control stays reachable at any panel size. */
+.kl-inspector {
+  max-height: calc(100% - 8px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.kl-inspector-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--color-paper);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.kl-inspector-close {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 10px;
+  line-height: 1;
+  padding: 0 2px;
+}
+
+.kl-inspector-close:hover {
+  color: var(--text-primary);
+}
+
+.kl-inspector-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.kl-inspector-field {
+  color: var(--text-muted);
+  font-size: 7.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  min-width: 34px;
+}
+
+.kl-inspector-input {
+  flex: 1;
+  min-width: 0;
+  background: var(--bg-input);
+  border: 1px solid var(--border-dim);
+  border-radius: 2px;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  padding: 1px 4px;
+}
+
+.kl-inspector-input:focus {
+  outline: 1px solid var(--color-cyan);
+}
+
+.kl-inspector-price {
+  text-align: right;
+}
+
+.kl-inspector-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--text-secondary);
+  font-size: 7.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.kl-inspector-check input {
+  width: 10px;
+  height: 10px;
+  accent-color: var(--color-cyan);
+  cursor: pointer;
+}
+
+.kl-inspector-delete {
+  margin-left: auto;
+  background: rgba(255, 59, 48, 0.12);
+  border: 1px solid var(--color-red-border);
+  color: var(--color-red);
+  border-radius: 2px;
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  padding: 1px 6px;
+  cursor: pointer;
+}
+
+.kl-inspector-delete:hover {
+  background: var(--color-red);
+  color: #ffffff;
 }

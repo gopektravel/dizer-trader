@@ -99,7 +99,15 @@ export class TickerUniverseStore {
     return this.state.tickers.filter((t) => t.monitored).map((t) => t.symbol);
   }
 
-  /** Symbols enabled for future strategy evaluation (all are monitored by invariant). */
+  /**
+   * @deprecated Reads the DEPRECATED `TickerEntry.armed`. Preserved so persisted legacy
+   * data still round-trips; MUST NOT be used by new behaviour.
+   *
+   * Under the canonical terminology a ticker is TRACKED / NOT TRACKED and a KEY LEVEL is
+   * ARMED / DISARMED, so a ticker-level "armed symbols" list has no meaning to act on. Use
+   * `getMonitoredSymbols()` for data, or `KeyLevelStore.getMonitoringSymbols()`
+   * (`./keyLevels.ts`) for what is actually permitted to be evaluated.
+   */
   getArmedSymbols(): string[] {
     return this.state.tickers.filter((t) => t.armed).map((t) => t.symbol);
   }
@@ -139,19 +147,37 @@ export class TickerUniverseStore {
     return { ok: true };
   }
 
+  /**
+   * TRACKED / NOT TRACKED — the only ticker-level state. A data decision, nothing more.
+   *
+   * IMPORTANT: untracking clears the DEPRECATED `TickerEntry.armed` purely to keep that
+   * legacy field's own `armed => monitored` invariant loadable. It has NO effect on key
+   * levels: untracking a ticker never disarms, deletes or otherwise disturbs any
+   * `KeyLevel`, and never changes `KeyLevel.monitoring`. Arming lives on the level.
+   */
   setMonitored(raw: string, monitored: boolean): UniverseResult {
     const symbol = normalizeSymbol(raw);
     const index = this.state.tickers.findIndex((t) => t.symbol === symbol);
     if (index < 0) return { ok: false, reason: 'NOT_FOUND' };
     const current = this.state.tickers[index];
-    // Invariant: armed => monitored. Disabling monitoring also disarms, because an
-    // armed-but-unmonitored ticker could never be evaluated (no data maintained).
+    // Legacy invariant only (see the field's deprecation note): an armed-but-unmonitored
+    // ticker would violate `armed => monitored` and fail to load. Nothing else reads it.
     const next = { ...current, monitored, armed: monitored ? current.armed : false, updatedAt: now() };
     this.replaceTicker(index, next);
     return { ok: true };
   }
 
-  /** Arms a ticker for future evaluation. Armed implies monitored (data must exist). */
+  /**
+   * @deprecated Writes the DEPRECATED `TickerEntry.armed`. Preserved so persisted legacy
+   * data still round-trips; MUST NOT be called by new behaviour or surfaced in the UI.
+   *
+   * Nothing in the product arms a ticker any more: a ticker is TRACKED / NOT TRACKED, and
+   * automation permission belongs to a KEY LEVEL (`KeyLevelStore.setKeyLevelArmed`).
+   *
+   * NOTE ON CASCADE: this legacy setter force-enables tracking when arming, because that is
+   * what it always did. That coupling applies ONLY to this deprecated field. Canonical
+   * arming never changes a ticker's tracking state, in either direction.
+   */
   setArmed(raw: string, armed: boolean): UniverseResult {
     const symbol = normalizeSymbol(raw);
     const index = this.state.tickers.findIndex((t) => t.symbol === symbol);

@@ -20,8 +20,10 @@
  * their `source` stamps, and the manager invalidates freshness on a supplier switch.
  */
 
-import { MarketDataProvider, CapabilityRouter } from './MarketDataProvider';
-import { MarketDataCapability } from '../types/marketData';
+import { MarketDataProvider, CapabilityRouter, providerFeed } from './MarketDataProvider';
+import { MarketDataCapability, Timeframe } from '../types/marketData';
+import { feedEligibility, eligibilityNote } from './feedEligibility';
+import { providerHealthFault } from './providerHealth';
 
 /** A manual override: 'AUTO' (default) or a registered provider name. */
 export type CapabilityOverride = 'AUTO' | string;
@@ -42,12 +44,31 @@ export interface AutoRoutingEvidence {
    * evidence that demotes the empty supplier so AUTO falls through to one that wrote bars.
    */
   historicalEmptyMs?: number | null;
+  /** 0..100 score from actual 1m session/date coverage (only for historicalBars). */
+  historicalCoverageScore?: number | null;
+  /**
+   * True when the provider carries a GENUINE health fault relevant to this capability
+   * (`TRANSPORT_ERROR` / `PROVIDER_ERROR` / `STALE`), as classified by `providerHealth`.
+   *
+   * Distinct from `requestError`, which is a per-(symbol, capability) REQUEST failure. This is
+   * the provider's OWN health, and it exists so current health can outrank past delivery
+   * evidence in serviceability (D21). A `NOT_ELIGIBLE_THIS_SESSION` condition is NOT a fault
+   * and must never set this (D18).
+   */
+  healthFault?: boolean;
   /**
    * A REQUEST for this (symbol, capability) FAILED on this provider and is still
    * surfaced (capability-error). A failing channel must demote so AUTO can move the
    * capability to a provider that actually delivers; it is cleared by real data.
    */
   requestError?: string | null;
+  /**
+   * Measured wall-clock duration of the last historical backfill this provider served
+   * for the symbol (only fed for `historicalBars`). Real measurement — never a guess.
+   * A pathologically slow request (hung gateway) is penalized so it stops dominating
+   * seed time, but a fast healthy provider never wins by speed alone.
+   */
+  historicalFetchDurationMs?: number | null;
 }
 
 /**
@@ -58,11 +79,20 @@ export interface AutoRoutingEvidence {
 export function scoreAutoProvider(
   provider: MarketDataProvider,
   capability: MarketDataCapability,
-  evidence: AutoRoutingEvidence
+  evidence: AutoRoutingEvidence,
+  timeframe?: Timeframe
 ): number {
   const status = provider.getStatus();
   const declared = provider.getCapabilities()[capability] === true;
   if (!status.connected || !declared) return -1;
+
+  // FEELIGIBILITY GATE: a feed that may not supply canonical visual data for this
+  // capability is never an AUTO candidate, no matter how fresh or well-covered its
+  // evidence looks. Single-exchange feeds stay connected and keep delivering clearly
+  // labelled MONITORING data through the monitoring surface — they simply never win the
+  // canonical supply slot. Judged on the provider's DECLARED FEED, not its name, so a
+  // future validated consolidated feed is unaffected.
+  if (feedEligibility(providerFeed(provider), capability, timeframe) !== 'PRIMARY') return -1;
 
   let score = 1000; // connected + declares the capability
 
@@ -82,7 +112,7 @@ export function scoreAutoProvider(
   ) {
     score -= 800;
   }
-  if (status.errorMessage) score -= 500; // degraded feed reports an error
+  if (providerHealthFault(status).isFault) score -= 500; // genuinely degraded feed
   if (evidence.requestError) score -= 600; // a live REQUEST failed on this provider
   // An empty HISTORICAL backfill is real delivery evidence: demote that provider so AUTO
   // prefers a supplier that actually returned bars. The demotion self-heals as the empty
@@ -95,11 +125,27 @@ export function scoreAutoProvider(
   ) {
     score -= 800;
   }
+  if (capability === 'historicalBars' && evidence.historicalCoverageScore != null) {
+    score += Math.round(evidence.historicalCoverageScore * 10);
+  }
+  // A measured slow historical fetch is real evidence that this provider dominated seed
+  // time (e.g. a hung gateway timing out at ~60s). Capped penalty so it can never exceed
+  // what genuine delivery/freshness earns, and never masks a request failure.
+  if (
+    capability === 'historicalBars' &&
+    evidence.historicalFetchDurationMs != null &&
+    evidence.historicalFetchDurationMs >= SLOW_HISTORICAL_FETCH_MS
+  ) {
+    score -= 250;
+  }
   return score;
 }
 
 /** Time window during which an empty historical backfill demotes its provider. */
 export const STALE_HISTORICAL_MS = 300_000;
+
+/** A historical backfill slower than this is penalized in AUTO evidence. */
+export const SLOW_HISTORICAL_FETCH_MS = 15_000;
 
 /**
  * Manual per-capability overrides. Non-React, subscriber-based so the Data Sources UI can
@@ -142,12 +188,20 @@ export class CapabilityRoutingController {
 
   /**
    * The override PINNED to a capability, only when it is a registered, connected provider
-   * that DECLARES the capability. Returns null for AUTO or any truthless pin (an
-   * unsupported override consequently routes to null → capability UNAVAILABLE, honestly).
+   * that DECLARES the capability AND whose FEED is eligible to supply canonical data for
+   * it. Returns null for AUTO or any truthless pin (an unsupported override consequently
+   * routes to null → capability UNAVAILABLE, honestly).
+   *
+   * A manual pin is authoritative about WHICH connected provider is preferred; it is NOT
+   * a licence to route a feed that may not supply canonical data. Pinning a
+   * single-exchange feed for an intraday/quote/trade capability therefore resolves to
+   * null and the surface reports UNAVAILABLE, rather than silently showing single-exchange
+   * data as if it were the market.
    */
   getPinnedProvider(
     router: CapabilityRouter,
-    capability: MarketDataCapability
+    capability: MarketDataCapability,
+    timeframe?: Timeframe
   ): MarketDataProvider | null {
     const override = this.getOverride(capability);
     if (override === AUTO_OVERRIDE) return null;
@@ -155,7 +209,28 @@ export class CapabilityRoutingController {
     if (!provider) return null;
     if (!provider.getStatus().connected) return null;
     if (!provider.getCapabilities()[capability]) return null;
+    if (feedEligibility(providerFeed(provider), capability, timeframe) !== 'PRIMARY') return null;
     return provider;
+  }
+
+  /**
+   * Why a manual pin is NOT honoured (honest surface note), or undefined when it is
+   * honoured / the capability is on AUTO.
+   */
+  explainUnhonouredPin(
+    router: CapabilityRouter,
+    capability: MarketDataCapability,
+    timeframe?: Timeframe
+  ): string | undefined {
+    const override = this.getOverride(capability);
+    if (override === AUTO_OVERRIDE) return undefined;
+    const provider = router.get(override);
+    if (!provider) return `Provider '${override}' is not registered.`;
+    if (!provider.getStatus().connected) return `Provider '${override}' is not connected.`;
+    if (!provider.getCapabilities()[capability]) {
+      return `Provider '${override}' does not declare '${capability}'.`;
+    }
+    return eligibilityNote(providerFeed(provider), capability, timeframe);
   }
 
   /** Fires when any override changes (the manager re-applies routing on this). */

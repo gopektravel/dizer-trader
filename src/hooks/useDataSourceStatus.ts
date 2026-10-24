@@ -19,6 +19,14 @@ export interface DataSourceControls {
   data: DataSourcesSnapshot | null;
   setCapOverride: (capability: MarketDataCapability, choice: CapabilityOverride) => void;
   setBarsOverride: (choice: CapabilityOverride) => void;
+  /** RECONNECT ALL DATA — recovers every provider in parallel and re-seeds (M7). */
+  recoverAll: () => Promise<void>;
+  /** Per-provider [RETRY] — bypasses any remaining backoff for one provider (M7). */
+  recoverProvider: (name: string) => Promise<void>;
+  /** Providers currently reconnecting or waiting on an automatic retry. */
+  recoveringProviders: string[];
+  /** True while the RECONNECT ALL DATA action is in flight. */
+  recoveringAll: boolean;
 }
 
 const REFRESH_POLL_MS = 5000;
@@ -54,5 +62,23 @@ export function useDataSourceStatus(manager: MarketDataSubscriptionManager): Dat
     managerRef.current.setBarsOverride(choice);
   }, []);
 
-  return { data, setCapOverride, setBarsOverride };
+  const recoverAll = useCallback(async () => {
+    await managerRef.current.reconnectAll();
+    refresh();
+  }, [refresh]);
+
+  const recoverProvider = useCallback(async (name: string) => {
+    await managerRef.current.recoverProvider(name);
+    refresh();
+  }, [refresh]);
+
+  return {
+    data,
+    setCapOverride,
+    setBarsOverride,
+    recoverAll,
+    recoverProvider,
+    recoveringProviders: data?.recovering ?? [],
+    recoveringAll: data?.recoveringAll ?? false,
+  };
 }

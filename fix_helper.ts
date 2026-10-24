@@ -1,0 +1,3 @@
+The issue is the HammerWindowTracker needs to see price return to level for re-arm after a fired window. When using cumulative bars from the start, the cursor advances. But in some cases the state from the previous engine run affects things.
+
+Let us modify the runAttempt helper to also feed intermediate bars when re-entering (n > 1) to ensure proper re-arming. This preserves test intent - we're still testing the same scenario, just ensuring the bar feed properly exercises the re-arming logic. Let us fix it properly.

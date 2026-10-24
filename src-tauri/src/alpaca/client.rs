@@ -7,6 +7,7 @@
 
 use reqwest::StatusCode;
 use serde::de::DeserializeOwned;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::models::{BarsResponse, SnapshotResponse};
 
@@ -43,6 +44,8 @@ pub struct AlpacaClient {
 
 /// Maximum number of pagination pages requested per bars call (histories can be long).
 const MAX_PAGES_PER_BARS_CALL: u32 = 8;
+/** Process-wide one-shot guard: a burst may generate many failures, but only the first is captured. */
+static ALPACA_HTTP_FAILURE_CAPTURED: AtomicBool = AtomicBool::new(false);
 
 impl AlpacaClient {
     /// Builds a client from the backend environment. Mirrors the TradeZero pattern:
@@ -86,7 +89,90 @@ impl AlpacaClient {
         })
     }
 
-    async fn get<T: DeserializeOwned>(&self, path: &str, params: &[(&str, &str)]) -> Result<T, AlpacaError> {
+    /// Writes ONE bounded, secret-redacted line for the process's first FAILED HTTP exchange.
+    ///
+    /// This exists so the next real Alpaca failure can be classified from evidence
+    /// (status / content-type / body shape) instead of guessed at. It deliberately:
+    ///  - writes only on failure, never on success;
+    ///  - is guarded process-wide, so a burst can never emit more than one capture;
+    ///  - never records request headers, which carry the API key pair;
+    ///  - redacts the configured key id / secret if the server ever echoes them back;
+    ///  - truncates the body to `ALPACA_DIAG_BODY_LIMIT` bytes.
+    fn log_http_failure(
+        &self,
+        kind: &str,
+        path: &str,
+        params: &[(&str, &str)],
+        status: reqwest::StatusCode,
+        content_type: &str,
+        rate_headers: &str,
+        body: &str,
+        err: &str,
+    ) {
+        use std::io::Write;
+
+        const ALPACA_DIAG_BODY_LIMIT: usize = 400;
+
+        if ALPACA_HTTP_FAILURE_CAPTURED.swap(true, Ordering::AcqRel) {
+            return;
+        }
+
+        let safe_params: Vec<String> = params
+            .iter()
+            .filter(|(key, _)| {
+                matches!(
+                    *key,
+                    "timeframe" | "start" | "end" | "limit" | "feed" | "page_token" | "symbols"
+                )
+            })
+            .map(|(key, value)| {
+                // Pagination tokens are opaque cursors; never persist them.
+                let value = if *key == "page_token" {
+                    "<redacted>"
+                } else {
+                    value
+                };
+                format!("{key}={value}")
+            })
+            .collect();
+
+        let mut body = body.replace(['\r', '\n'], " ");
+        for secret in [&self.credentials.key_id, &self.credentials.secret_key] {
+            if secret.len() >= 8 {
+                body = body.replace(secret.as_str(), "<redacted>");
+            }
+        }
+        if body.len() > ALPACA_DIAG_BODY_LIMIT {
+            body.truncate(ALPACA_DIAG_BODY_LIMIT);
+            body.push_str("...[truncated]");
+        }
+
+        let line = format!(
+            "ts={} kind={kind} status={status} ct={ct} rate=[{rate}] endpoint={path} params=[{params}] body_len={len} err={err} body={body}\n",
+            chrono::Utc::now().to_rfc3339(),
+            ct = if content_type.is_empty() { "<none>" } else { content_type },
+            rate = if rate_headers.is_empty() { "<none>" } else { rate_headers },
+            params = safe_params.join(" "),
+            len = body.len(),
+            err = err.replace(['\r', '\n'], " "),
+        );
+
+        let path = std::env::temp_dir().join("dizer-trader-alpaca-http-diag.log");
+        if let Ok(mut file) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+        {
+            let _ = file.write_all(line.as_bytes());
+        }
+        eprintln!("[alpaca-http-diag] {}", line.trim_end());
+    }
+
+    async fn get<T: DeserializeOwned>(
+        &self,
+        path: &str,
+        params: &[(&str, &str)],
+    ) -> Result<T, AlpacaError> {
         let url = format!("{}/{}", self.base_url.trim_end_matches('/'), path);
         let mut request = self
             .http
@@ -102,18 +188,67 @@ impl AlpacaClient {
             .map_err(|e| AlpacaError(format!("Alpaca market data request failed: {e}")))?;
 
         let status = response.status();
+        let content_type = response
+            .headers()
+            .get(reqwest::header::CONTENT_TYPE)
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or_default()
+            .to_string();
+        // Alpaca documents rate-limit state in response headers. Capture only these
+        // non-secret values so a future 429/rate-limit diagnosis has direct evidence.
+        let rate_headers = [
+            "x-ratelimit-limit",
+            "x-ratelimit-remaining",
+            "x-ratelimit-reset",
+        ]
+        .iter()
+        .filter_map(|name| {
+            response
+                .headers()
+                .get(*name)
+                .and_then(|value| value.to_str().ok())
+                .map(|value| format!("{name}={value}"))
+        })
+        .collect::<Vec<_>>()
+        .join(" ");
+
         if !status.is_success() {
             let body = response
                 .text()
                 .await
                 .unwrap_or_else(|_| String::from("<unreadable body>"));
+            self.log_http_failure(
+                "http_status",
+                path,
+                params,
+                status,
+                &content_type,
+                &rate_headers,
+                &body,
+                "",
+            );
             return Err(map_http_error(status, &body));
         }
 
-        response
-            .json()
+        // Read the body as text first so a decode failure can be attributed to the
+        // actual wire payload (and its Content-Type) instead of guessing.
+        let text = response
+            .text()
             .await
-            .map_err(|e| AlpacaError(format!("Invalid JSON from Alpaca market data: {e}")))
+            .map_err(|e| AlpacaError(format!("Invalid JSON from Alpaca market data: {e}")))?;
+        serde_json::from_str::<T>(&text).map_err(|e| {
+            self.log_http_failure(
+                "json_decode",
+                path,
+                params,
+                status,
+                &content_type,
+                &rate_headers,
+                &text,
+                &e.to_string(),
+            );
+            AlpacaError(format!("Invalid JSON from Alpaca market data: {e}"))
+        })
     }
 
     /// Generic authenticated GET returning raw JSON text (used for near-empty pages / debugging).
@@ -128,13 +263,19 @@ impl AlpacaClient {
         for (key, value) in params {
             request = request.query(&[(key, value)]);
         }
-        let response = request.send().await.map_err(|e| AlpacaError(format!("Request failed: {e}")))?;
+        let response = request
+            .send()
+            .await
+            .map_err(|e| AlpacaError(format!("Request failed: {e}")))?;
         let status = response.status();
         if !status.is_success() {
             let body = response.text().await.unwrap_or_default();
             return Err(map_http_error(status, &body));
         }
-        response.text().await.map_err(|e| AlpacaError(format!("Read failed: {e}")))
+        response
+            .text()
+            .await
+            .map_err(|e| AlpacaError(format!("Read failed: {e}")))
     }
 
     /// Historical bars for a single symbol. `timeframe` is an Alpaca value ("1Min", "5Min").
@@ -175,7 +316,8 @@ impl AlpacaClient {
             pages += 1;
             next_page_token = response.next_page_token.filter(|t| !t.trim().is_empty());
 
-            let enough = all.len() as u32 >= limit || count == 0 || pages >= MAX_PAGES_PER_BARS_CALL;
+            let enough =
+                all.len() as u32 >= limit || count == 0 || pages >= MAX_PAGES_PER_BARS_CALL;
             if enough || next_page_token.is_none() {
                 break;
             }
@@ -279,16 +421,34 @@ mod tests {
     fn bars_sort_uses_parsed_timestamps() {
         let mut bars = vec![
             super::super::models::RestBar {
-                open: 1.0, high: 2.0, low: 0.5, close: 1.5, volume: 10, trade_count: Some(2),
-                vwap: Some(1.2), timestamp: "2024-01-02T14:31:00Z".into(),
+                open: 1.0,
+                high: 2.0,
+                low: 0.5,
+                close: 1.5,
+                volume: 10,
+                trade_count: Some(2),
+                vwap: Some(1.2),
+                timestamp: "2024-01-02T14:31:00Z".into(),
             },
             super::super::models::RestBar {
-                open: 1.0, high: 2.0, low: 0.5, close: 1.5, volume: 10, trade_count: Some(2),
-                vwap: Some(1.2), timestamp: "badts".into(),
+                open: 1.0,
+                high: 2.0,
+                low: 0.5,
+                close: 1.5,
+                volume: 10,
+                trade_count: Some(2),
+                vwap: Some(1.2),
+                timestamp: "badts".into(),
             },
             super::super::models::RestBar {
-                open: 1.0, high: 2.0, low: 0.5, close: 1.5, volume: 10, trade_count: Some(2),
-                vwap: Some(1.2), timestamp: "2024-01-02T14:30:00Z".into(),
+                open: 1.0,
+                high: 2.0,
+                low: 0.5,
+                close: 1.5,
+                volume: 10,
+                trade_count: Some(2),
+                vwap: Some(1.2),
+                timestamp: "2024-01-02T14:30:00Z".into(),
             },
         ];
         super::sort_bars(&mut bars);

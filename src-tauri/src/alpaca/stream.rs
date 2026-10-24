@@ -10,7 +10,7 @@
 // Security: credentials are sent to Alpaca only in the documented auth message (or the
 // opening handshake headers) and are never logged, emitted, or returned to the UI.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -51,6 +51,28 @@ pub struct StreamInner {
     pub connected_at_ms: Option<i64>,
     pub error_message: Option<String>,
     pub warning_message: Option<String>,
+    /// Per-marker proof that REAL stream messages arrived (not just a connected socket):
+    /// how many, and when the first / most recent one landed. Reset on every disconnect.
+    pub live: BTreeMap<String, LiveStat>,
+    /// Optional one-shot 60s per-symbol diagnostic, enabled only by backend env var.
+    pub rate_probe: Option<RateProbe>,
+    pub rate_probe_done: bool,
+}
+
+pub struct RateProbe {
+    pub symbol: String,
+    pub started_ms: i64,
+    pub counts: BTreeMap<String, u64>,
+}
+
+/// Bounded live-message evidence for one Alpaca stream message marker ("q", "t", "b", ...).
+#[derive(Clone, Default)]
+pub struct LiveStat {
+    pub count: u64,
+    pub first_ms: i64,
+    pub last_ms: i64,
+    /// Short, secret-free description of the most recent message (symbol/price/size/timestamp).
+    pub last_detail: String,
 }
 
 pub struct StreamShared {
@@ -72,10 +94,119 @@ impl StreamShared {
                 connected_at_ms: None,
                 error_message: None,
                 warning_message: None,
+                live: BTreeMap::new(),
+                rate_probe: None,
+                rate_probe_done: false,
             })),
             shutdown: Arc::new(AtomicBool::new(false)),
             subscriptions_dirty: Arc::new(AtomicBool::new(false)),
         }
+    }
+
+    /// Records one REAL inbound stream message. Logs only the first arrival of each marker
+    /// (to prove a first real update happened) and a periodic roll-up (to prove continuity),
+    /// so a long-running session cannot flood the log.
+    pub fn record_live(&self, marker: &str, detail: &str) {
+        const SUMMARY_EVERY: u64 = 200;
+        let now = now_ms();
+        let (count, is_first, line, rate_result) = {
+            let mut inner = self.lock();
+            let target = std::env::var("PAPER_PARTY_RATE_PROBE_SYMBOL")
+                .unwrap_or_default()
+                .trim()
+                .to_ascii_uppercase();
+            let matches_target = !target.is_empty() && detail.contains(&format!("sym={target} "));
+            if !inner.rate_probe_done && inner.rate_probe.is_none() && matches_target {
+                inner.rate_probe = Some(RateProbe {
+                    symbol: target.clone(),
+                    started_ms: now,
+                    counts: BTreeMap::new(),
+                });
+                eprintln!("[alpaca-rate] START symbol={target} durationMs=60000");
+            }
+            let mut rate_result = None;
+            if let Some(probe) = inner.rate_probe.as_mut() {
+                if matches_target {
+                    *probe.counts.entry(marker.to_string()).or_default() += 1;
+                }
+                if now - probe.started_ms >= 60_000 {
+                    let duration = (now - probe.started_ms) as f64 / 1_000.0;
+                    let fields = probe
+                        .counts
+                        .iter()
+                        .map(|(name, count)| {
+                            format!("{name}={count}({:.3}/s)", *count as f64 / duration)
+                        })
+                        .collect::<Vec<_>>()
+                        .join(" ");
+                    rate_result = Some(format!(
+                        "symbol={} duration={duration:.3}s {fields}",
+                        probe.symbol
+                    ));
+                }
+            }
+            if rate_result.is_some() {
+                inner.rate_probe = None;
+                inner.rate_probe_done = true;
+            }
+            let stat = inner.live.entry(marker.to_string()).or_default();
+            if stat.count == 0 {
+                stat.first_ms = now;
+            }
+            stat.count += 1;
+            stat.last_ms = now;
+            stat.last_detail = detail.to_string();
+            let count = stat.count;
+            let is_first = count == 1;
+            let line = if is_first || count % SUMMARY_EVERY == 0 {
+                let stat = &inner.live[marker];
+                Some(format!(
+                    "marker={marker} count={count} first={} last={} detail={}",
+                    iso_ms(stat.first_ms),
+                    iso_ms(stat.last_ms),
+                    stat.last_detail
+                ))
+            } else {
+                None
+            };
+            (count, is_first, line, rate_result)
+        };
+        let _ = count;
+        if let Some(line) = line {
+            if is_first {
+                eprintln!("[alpaca-live] FIRST {line}");
+            } else {
+                eprintln!("[alpaca-live] ROLLUP {line}");
+            }
+        }
+        if let Some(result) = rate_result {
+            eprintln!("[alpaca-rate] RESULT {result}");
+        }
+    }
+
+    /// One-line roll-up of every marker seen so far on the current connection.
+    pub fn log_live_summary(&self, reason: &str) {
+        let inner = self.lock();
+        let mut parts: Vec<String> = Vec::new();
+        for (marker, stat) in &inner.live {
+            parts.push(format!(
+                "{marker}:n={} first={} last={} [{}]",
+                stat.count,
+                iso_ms(stat.first_ms),
+                iso_ms(stat.last_ms),
+                stat.last_detail
+            ));
+        }
+        eprintln!(
+            "[alpaca-live] SUMMARY reason={reason} state={:?} connected_at={} n_markers={} {}",
+            inner.state,
+            inner
+                .connected_at_ms
+                .map(iso_ms)
+                .unwrap_or_else(|| "none".to_string()),
+            parts.len(),
+            parts.join(" | ")
+        );
     }
 
     pub fn lock(&self) -> MutexGuard<'_, StreamInner> {
@@ -114,6 +245,8 @@ impl StreamShared {
         inner.connected_at_ms = None;
         inner.last_activity_ms = None;
         inner.last_sent.clear();
+        // Live evidence is per-connection: a new connection must prove its own first message.
+        inner.live.clear();
     }
 
     pub fn set_state(&self, state: StreamState, error_message: Option<String>) {
@@ -160,6 +293,16 @@ fn now_ms() -> i64 {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as i64)
         .unwrap_or(0)
+}
+
+/// Epoch ms as a human-readable UTC instant (for live-stream evidence lines only).
+fn iso_ms(ms: i64) -> String {
+    if ms <= 0 {
+        return "none".to_string();
+    }
+    chrono::DateTime::from_timestamp_millis(ms)
+        .map(|dt| dt.to_rfc3339_opts(chrono::SecondsFormat::Millis, true))
+        .unwrap_or_else(|| ms.to_string())
 }
 
 pub fn emit_state(app: &AppHandle, shared: &StreamShared) {
@@ -286,6 +429,9 @@ _ = control.tick() => {
                         emit_state(&app, &shared);
                         break;
                     }
+                    // Bounded roll-up of REAL inbound messages on this connection, so
+                    // "continuing updates" is provable rather than assumed.
+                    shared.log_live_summary("ping_tick");
                 }
                 incoming = read.next() => {
                     match incoming {
@@ -436,7 +582,10 @@ async fn process_payload(
     for item in &items {
         let marker = item.get("T").and_then(|t| t.as_str()).unwrap_or_default();
         match marker {
-            "success" => shared.touch(),
+            "success" => {
+                shared.touch();
+                shared.record_live("ack:success", "auth accepted");
+            }
             "subscription" => {
                 // Server confirmation: update the "installed" set from the confirmation so
                 // future diffs never resend what the server already has.
@@ -450,8 +599,22 @@ async fn process_payload(
                         }
                     }
                 }
+                // What the server actually acknowledged, per channel — this is the ACK proof.
+                let ack = ["trades", "quotes", "bars"]
+                    .iter()
+                    .map(|key| {
+                        let n = item
+                            .get(*key)
+                            .and_then(|v| v.as_array())
+                            .map(|a| a.len())
+                            .unwrap_or(0);
+                        format!("{key}={n}")
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" ");
                 shared.lock().last_sent = installed;
                 shared.touch();
+                shared.record_live("ack:subscription", &ack);
             }
             "error" => {
                 shared.touch();
@@ -484,6 +647,18 @@ async fn process_payload(
                 if let Ok(raw) = serde_json::from_value::<RawQuote>(item.clone()) {
                     if let Some(quote) = raw.to_app(&feed) {
                         shared.touch();
+                        shared.record_live(
+                            "q(L1)",
+                            &format!(
+                                "sym={} bid={}x{} ask={}x{} t={}",
+                                quote.symbol,
+                                quote.bid,
+                                quote.bid_size,
+                                quote.ask,
+                                quote.ask_size,
+                                iso_ms(quote.timestamp_ms)
+                            ),
+                        );
                         let _ = app.emit("alpaca:quote", quote);
                     }
                 }
@@ -492,6 +667,17 @@ async fn process_payload(
                 if let Ok(raw) = serde_json::from_value::<RawTrade>(item.clone()) {
                     if let Some(trade) = raw.to_app(&feed) {
                         shared.touch();
+                        shared.record_live(
+                            "t(TRADE)",
+                            &format!(
+                                "sym={} px={} sz={} t={} feed={}",
+                                trade.symbol,
+                                trade.price,
+                                trade.size,
+                                iso_ms(trade.timestamp_ms),
+                                trade.feed
+                            ),
+                        );
                         let _ = app.emit("alpaca:trade", trade);
                     }
                 }
@@ -504,6 +690,13 @@ async fn process_payload(
                         None => continue,
                     };
                     shared.touch();
+                    shared.record_live(
+                        if marker == "b" { "b(1M-BAR)" } else { "u(1M-UPDATE)" },
+                        &format!(
+                            "sym={} o={} h={} l={} c={} v={} t={}",
+                            bar.symbol, bar.open, bar.high, bar.low, bar.close, bar.volume, iso_ms(bar.timestamp)
+                        ),
+                    );
                     let _ = app.emit("alpaca:bar", bar.clone());
                     // Updated bars ("u") carry late-trade corrections for an already-emitted
                     // minute; they must NOT be re-aggregated into the 5m bucket.

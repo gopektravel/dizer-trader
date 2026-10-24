@@ -89,6 +89,44 @@ export class FakeProvider implements MarketDataProvider {
     this.statusListeners.forEach((listener) => listener(this.status));
   }
 
+  /** M7: session-phase override — controls session-aware STALE/recovery gating. */
+  setSessionPhase(phase: 'CLOSED' | 'PRE_MARKET' | 'REGULAR' | 'AFTER_HOURS' | undefined): void {
+    this.status = { ...this.status, sessionPhase: phase };
+    this.statusListeners.forEach((listener) => listener(this.status));
+  }
+
+  /** M7: counts recoverConnection calls (single-flight lives in manager/providers). */
+  recoverConnectionCount = 0;
+  /** When true the next recovery attempt throws (manager must report it as failed). */
+  recoverFails = false;
+  private recoveringFlag = false;
+
+  isRecovering(): boolean {
+    return this.recoveringFlag;
+  }
+
+  async recoverConnection(): Promise<void> {
+    this.recoverConnectionCount += 1;
+    this.recoveringFlag = true;
+    this.statusListeners.forEach((listener) => listener(this.status));
+    if (this.recoverFails) {
+      this.recoveringFlag = false;
+      this.statusListeners.forEach((listener) => listener(this.status));
+      throw new Error('recovery failed');
+    }
+    await Promise.resolve();
+    this.recoveringFlag = false;
+    this.status = { ...this.status, connected: true, errorMessage: undefined };
+    // Provider-side restoration: re-assert every DESIRED subscription (as the real
+    // Moomoo/Alpaca/Webull clients do after a transport heals).
+    for (const sym of this.openQuotes) this.subscribeQuotes(sym);
+    for (const [tf, syms] of this.openBars) {
+      for (const sym of syms) this.subscribeBars(sym, tf);
+    }
+    for (const sym of this.openDepth) this.subscribeDepth(sym);
+    this.statusListeners.forEach((listener) => listener(this.status));
+  }
+
   subscribeQuotes(symbol: string): void {
     this.subscribeQuotesCount.set(symbol, (this.subscribeQuotesCount.get(symbol) ?? 0) + 1);
     this.openQuotes.add(symbol);
@@ -131,8 +169,17 @@ export class FakeProvider implements MarketDataProvider {
     timeframe: Timeframe,
     _limit?: number
   ): Promise<CandleBar[]> {
+    if (this.hangHistorical) {
+      // Simulates a backbone socket that is dead while the process lives: the request
+      // NEVER settles, so the manager's 65s bound must surface it as a capability ERROR
+      // instead of leaving the chart on LOADING forever.
+      return new Promise<CandleBar[]>(() => undefined);
+    }
     return timeframe === '1m' ? [...this.seedBars] : [];
   }
+
+  /** M7: when true, getHistoricalBars never settles (dead-backbone simulation). */
+  hangHistorical = false;
 
   async getDaySnapshot(_symbol: string): Promise<DayContextSnapshot | null> {
     return this.day;

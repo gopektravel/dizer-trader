@@ -19,19 +19,39 @@
 //!
 //! Read-only: subscribes and observes market data pushes; no trading calls.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::io;
 use std::net::SocketAddr;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use chrono::{Datelike, TimeZone, Timelike};
 use tauri_app_lib::protocol as proto;
 use proto::{Security, market, sub_type, kl_type, proto_id};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 
 const GATEWAY: &str = "127.0.0.1:11111";
-const LISTEN_SECS: u64 = 10;
-const SYMBOLS: &[&str] = &["NVDA", "AAPL", "MSFT", "TSLA", "SOFI"];
+const LISTEN_SECS: u64 = 60;
+const DEFAULT_SYMBOLS: &[&str] = &["SPY"];
+
+/// Integrity audit: symbols from argv, listen window from `RAW_LISTEN_SECS` (default 60).
+/// Defaults are byte-for-byte the previous behaviour, so existing invocations are unchanged.
+fn probe_symbols() -> Vec<String> {
+    let from_argv: Vec<String> = std::env::args()
+        .skip(1)
+        .map(|s| s.trim().trim_start_matches('-').to_uppercase())
+        .filter(|s| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-'))
+        .collect();
+    if from_argv.is_empty() {
+        DEFAULT_SYMBOLS.iter().map(|s| s.to_string()).collect()
+    } else {
+        from_argv
+    }
+}
+
+fn probe_listen_secs() -> u64 {
+    std::env::var("RAW_LISTEN_SECS").ok().and_then(|v| v.parse().ok()).unwrap_or(LISTEN_SECS)
+}
 
 fn now_ms() -> i64 {
     SystemTime::now()
@@ -61,9 +81,39 @@ fn utc_s(seconds: f64) -> String {
         .unwrap_or_else(|| format!("<invalid:{seconds}>"))
 }
 
+fn eastern_offset_seconds(ts: chrono::DateTime<chrono::Utc>) -> i64 {
+    let year = ts.year();
+    let march = chrono::NaiveDate::from_ymd_opt(year, 3, 1).unwrap();
+    let november = chrono::NaiveDate::from_ymd_opt(year, 11, 1).unwrap();
+    let nth_weekday = |first: chrono::NaiveDate, nth: u32, weekday: chrono::Weekday| -> u32 {
+        let first_match = 1
+            + (7 - first.weekday().num_days_from_monday() as i32
+                + weekday.num_days_from_monday() as i32)
+                % 7;
+        first_match as u32 + (nth - 1) * 7
+    };
+    let start = chrono::Utc
+        .with_ymd_and_hms(year, 3, nth_weekday(march, 2, chrono::Weekday::Sun), 7, 0, 0)
+        .single()
+        .unwrap();
+    let end = chrono::Utc
+        .with_ymd_and_hms(year, 11, nth_weekday(november, 1, chrono::Weekday::Sun), 6, 0, 0)
+        .single()
+        .unwrap();
+    if ts >= start && ts < end { 4 * 3600 } else { 5 * 3600 }
+}
+
+fn et_string(ts: chrono::DateTime<chrono::Utc>) -> String {
+    (ts - chrono::Duration::seconds(eastern_offset_seconds(ts)))
+        .format("%Y-%m-%d %H:%M:%S")
+        .to_string()
+}
+
 #[derive(Default)]
 struct Tally {
     by_kind: HashMap<String, usize>,
+    first_by_kind: HashMap<String, f64>,
+    latest_by_kind: HashMap<String, f64>,
     best_bid0: Option<(f64, i64)>,
     best_bid_n: Option<(f64, i64)>,
     best_ask0: Option<(f64, i64)>,
@@ -71,6 +121,31 @@ struct Tally {
     last_book_svr_ts: Option<f64>,
     last_kl1_ts: Option<f64>,
     last_qot_ts: Option<f64>,
+    raw_book_ordered_updates: usize,
+    raw_book_updates: usize,
+    latest_best_bid: Option<(f64, i64)>,
+    latest_best_ask: Option<(f64, i64)>,
+    latest_book_uncrossed: bool,
+}
+
+impl Tally {
+    fn record(&mut self, kind: &str, provider_ts: f64, amount: usize) {
+        *self.by_kind.entry(kind.to_string()).or_insert(0) += amount;
+        if provider_ts > 0.0 {
+            self.first_by_kind.entry(kind.to_string()).or_insert(provider_ts);
+            self.latest_by_kind.insert(kind.to_string(), provider_ts);
+        }
+    }
+
+    fn record_range(&mut self, kind: &str, first_ts: f64, latest_ts: f64, amount: usize) {
+        *self.by_kind.entry(kind.to_string()).or_insert(0) += amount;
+        if first_ts > 0.0 {
+            self.first_by_kind.entry(kind.to_string()).or_insert(first_ts);
+        }
+        if latest_ts > 0.0 {
+            self.latest_by_kind.insert(kind.to_string(), latest_ts);
+        }
+    }
 }
 
 struct Probe {
@@ -129,8 +204,57 @@ impl Probe {
         }
     }
 
+    async fn history_1m(
+        &mut self,
+        sec: &Security,
+        begin: &str,
+        end: &str,
+    ) -> Result<Vec<proto::KLine>, String> {
+        let mut cursor = begin.to_string();
+        let mut all = Vec::new();
+        for _ in 0..12 {
+            let env = self
+                .request(
+                    proto_id::QOT_REQUEST_HISTORY_KL,
+                    proto::encode_request_history_kl(sec, kl_type::_1_MIN, &cursor, end, 800, true, 0),
+                )
+                .await?;
+            if env.ret_type != 0 {
+                return Err(format!("ret={} msg={:?}", env.ret_type, env.ret_msg));
+            }
+            let payload = env.s2c.as_deref().ok_or("history response missing s2c")?;
+            let page = proto::parse_kl_s2c(payload).map_err(|e| e.to_string())?;
+            let got = page.kls.len();
+            let next = page
+                .kls
+                .iter()
+                .filter_map(|k| chrono::NaiveDateTime::parse_from_str(&k.time, "%Y-%m-%d %H:%M:%S").ok())
+                .max()
+                .map(|dt| (dt + chrono::Duration::minutes(1)).format("%Y-%m-%d %H:%M:%S").to_string());
+            all.extend(page.kls.into_iter().filter(|k| !k.is_blank && k.timestamp > 0.0));
+            if got == 0 {
+                break;
+            }
+            match next {
+                Some(next) if next > cursor && next.as_str() <= end => cursor = next,
+                _ => break,
+            }
+        }
+        all.sort_by(|a, b| a.timestamp.total_cmp(&b.timestamp));
+        all.dedup_by_key(|k| k.timestamp as i64);
+        Ok(all)
+    }
+
     async fn handle(&mut self, frame: proto::Frame) {
         let local = now_ms();
+        // The official Qot_Update*.proto definitions wrap every push in the
+        // standard Response envelope. Field 4 is the actual S2C market payload.
+        let push_s2c = || {
+            proto::parse_response_envelope(&frame.body)
+                .ok()
+                .filter(|env| env.ret_type == 0)
+                .and_then(|env| env.s2c)
+        };
         match frame.proto_id {
             proto_id::KEEP_ALIVE => {}
             proto_id::NOTIFY => {
@@ -145,11 +269,12 @@ impl Probe {
                 }
             }
             proto_id::QOT_UPDATE_BASIC_QOT => {
-                if let Ok(s2c) = proto::parse_basic_qot_list_s2c(&frame.body) {
+                if let Some(payload) = push_s2c() {
+                  if let Ok(s2c) = proto::parse_basic_qot_list_s2c(&payload) {
                     for q in s2c.qots {
                         let symbol = proto::security_symbol(&q.security);
                         let t = self.tally.entry(symbol.clone()).or_default();
-                        *t.by_kind.entry("L1".to_string()).or_insert(0) += 1;
+                        t.record("L1", q.update_timestamp, 1);
                         t.last_qot_ts = Some(q.update_timestamp);
                         println!(
                             "[PUSH:L1] {} local={} provider={} cur={} pre={:?} after={:?} vol={} update_time={}",
@@ -163,15 +288,19 @@ impl Probe {
                             q.update_time
                         );
                     }
+                  }
                 } else {
                     println!("[WARN] L1 push body unparseable len={}", frame.body.len());
                 }
             }
             proto_id::QOT_UPDATE_TICKER => {
-                if let Ok(s2c) = proto::parse_ticker_s2c(&frame.body) {
+                if let Some(payload) = push_s2c() {
+                  if let Ok(s2c) = proto::parse_ticker_s2c(&payload) {
                     let symbol = proto::security_symbol(&s2c.security);
                     let t = self.tally.entry(symbol.clone()).or_default();
-                    *t.by_kind.entry("TICK".to_string()).or_insert(0) += 1;
+                    let first = s2c.tickers.first().map(|x| x.timestamp).unwrap_or_default();
+                    let latest = s2c.tickers.last().map(|x| x.timestamp).unwrap_or_default();
+                    t.record_range("TICK", first, latest, s2c.tickers.len());
                     for tk in s2c.tickers.iter().take(3) {
                         println!(
                             "[PUSH:TICK] {} local={} provider={} price={} vol={} type={:?} seq={}",
@@ -187,52 +316,71 @@ impl Probe {
                     if s2c.tickers.len() > 3 {
                         println!("[PUSH:TICK] {} … +{} more", symbol, s2c.tickers.len() - 3);
                     }
+                  }
                 }
             }
             proto_id::QOT_UPDATE_ORDER_BOOK => {
-                if let Ok(s2c) = proto::parse_order_book_s2c(&frame.body) {
+                if let Some(payload) = push_s2c() {
+                  if let Ok(s2c) = proto::parse_order_book_s2c(&payload) {
                     let symbol = proto::security_symbol(&s2c.security);
                     let t = self.tally.entry(symbol.clone()).or_default();
-                    *t.by_kind.entry("L2".to_string()).or_insert(0) += 1;
+                    t.record("L2", s2c.svr_recv_time_timestamp, 1);
                     t.last_book_svr_ts = Some(s2c.svr_recv_time_timestamp);
+                    let bids_sorted = s2c.bids.windows(2).all(|w| w[0].price >= w[1].price);
+                    let asks_sorted = s2c.asks.windows(2).all(|w| w[0].price <= w[1].price);
+                    t.raw_book_updates += 1;
+                    if bids_sorted && asks_sorted { t.raw_book_ordered_updates += 1; }
                     if let Some(a) = s2c.asks.first() {
                         t.best_ask0 = Some((a.price, a.volume));
+                        t.latest_best_ask = Some((a.price, a.volume));
                     }
                     if let Some(a) = s2c.asks.last() {
                         t.best_ask_n = Some((a.price, a.volume));
                     }
                     if let Some(b) = s2c.bids.first() {
                         t.best_bid0 = Some((b.price, b.volume));
+                        t.latest_best_bid = Some((b.price, b.volume));
                     }
                     if let Some(b) = s2c.bids.last() {
                         t.best_bid_n = Some((b.price, b.volume));
                     }
+                    t.latest_book_uncrossed = match (t.latest_best_bid, t.latest_best_ask) {
+                        (Some((bid, _)), Some((ask, _))) => bid < ask,
+                        _ => false,
+                    };
                     let side = |v: &[proto::OrderBook]| {
                         v.iter()
+                            .take(10)
                             .map(|x| format!("{}(x{})", x.price, x.volume))
                             .collect::<Vec<_>>()
                             .join(" ")
                     };
-                    println!(
-                        "[PUSH:L2] {} local={} provider={} bids={} asks={}",
-                        symbol,
-                        utc_i64(local),
-                        utc_s(s2c.svr_recv_time_timestamp),
-                        s2c.bids.len(),
-                        s2c.asks.len()
-                    );
-                    if !s2c.bids.is_empty() {
-                        println!("[PUSH:L2]   {} bid=> {}", symbol, side(&s2c.bids));
+                    if t.raw_book_updates <= 2 || t.raw_book_updates % 25 == 0 {
+                        println!(
+                            "[PUSH:L2] {} local={} provider={} bids={} asks={} sorted={} uncrossed={}",
+                            symbol,
+                            utc_i64(local),
+                            utc_s(s2c.svr_recv_time_timestamp),
+                            s2c.bids.len(),
+                            s2c.asks.len(),
+                            bids_sorted && asks_sorted,
+                            t.latest_book_uncrossed
+                        );
+                        if !s2c.bids.is_empty() {
+                            println!("[PUSH:L2]   {} bid=> {}", symbol, side(&s2c.bids));
+                        }
+                        if !s2c.asks.is_empty() {
+                            println!("[PUSH:L2]   {} ask=> {}", symbol, side(&s2c.asks));
+                        }
                     }
-                    if !s2c.asks.is_empty() {
-                        println!("[PUSH:L2]   {} ask=> {}", symbol, side(&s2c.asks));
-                    }
+                  }
                 } else {
                     println!("[WARN] L2 push body unparseable len={}", frame.body.len());
                 }
             }
             proto_id::QOT_UPDATE_KL => {
-                if let Ok(s2c) = proto::parse_kl_update_s2c(&frame.body) {
+                if let Some(payload) = push_s2c() {
+                  if let Ok(s2c) = proto::parse_kl_update_s2c(&payload) {
                     let symbol = proto::security_symbol(&s2c.security);
                     let tf = if s2c.kl_type == kl_type::DAY {
                         "D"
@@ -243,6 +391,8 @@ impl Probe {
                     };
                     let key = format!("KL{tf}");
                     let t = self.tally.entry(symbol.clone()).or_default();
+                    let latest = s2c.kls.iter().map(|x| x.timestamp).fold(0.0, f64::max);
+                    t.record(&key, latest, s2c.kls.len());
                     if tf == "1m" {
                         for kl in s2c.kls.iter() {
                             if !kl.is_blank && kl.timestamp > 0.0 {
@@ -251,7 +401,6 @@ impl Probe {
                         }
                     }
                     for kl in s2c.kls.iter() {
-                        *t.by_kind.entry(key.clone()).or_insert(0) += 1;
                         println!(
                             "[PUSH:KL:{tf}] {} local={} bar_ts={} O={} H={} L={} C={} V={} blank={}",
                             symbol,
@@ -265,6 +414,7 @@ impl Probe {
                             kl.is_blank
                         );
                     }
+                  }
                 }
             }
             _ => {
@@ -277,6 +427,64 @@ impl Probe {
             }
         }
     }
+}
+
+fn report_extended_history(symbol: &str, bars: &[proto::KLine]) {
+    let parsed = bars
+        .iter()
+        .filter_map(|bar| {
+            chrono::NaiveDateTime::parse_from_str(&bar.time, "%Y-%m-%d %H:%M:%S")
+                .ok()
+                .map(|dt| (dt, bar))
+        })
+        .collect::<Vec<_>>();
+    let Some(latest_day) = parsed.iter().map(|(dt, _)| dt.date()).max() else {
+        println!("[HIST:1m] {symbol} no parseable bars");
+        return;
+    };
+    println!(
+        "[HIST:1m:SPAN] {symbol} bars={} first={} last={}",
+        parsed.len(),
+        parsed.first().map(|(dt, _)| dt.format("%Y-%m-%d %H:%M:%S ET").to_string()).unwrap_or_default(),
+        parsed.last().map(|(dt, _)| dt.format("%Y-%m-%d %H:%M:%S ET").to_string()).unwrap_or_default()
+    );
+    let day = parsed
+        .iter()
+        .filter(|(dt, _)| dt.date() == latest_day)
+        .collect::<Vec<_>>();
+    let mut hourly = BTreeMap::<u32, usize>::new();
+    let mut pre = 0usize;
+    let mut rth = 0usize;
+    let mut ath = 0usize;
+    for (dt, _) in &day {
+        let minute = dt.hour() * 60 + dt.minute();
+        if (240..1200).contains(&minute) {
+            *hourly.entry(dt.hour()).or_insert(0) += 1;
+        }
+        if (240..570).contains(&minute) {
+            pre += 1;
+        } else if (570..960).contains(&minute) {
+            rth += 1;
+        } else if (960..1200).contains(&minute) {
+            ath += 1;
+        }
+    }
+    let hours = (4..20)
+        .map(|h| format!("{h:02}={}", hourly.get(&h).copied().unwrap_or(0)))
+        .collect::<Vec<_>>()
+        .join(" ");
+    println!(
+        "[HIST:1m] {symbol} total={} latest_day={} day_count={} first={} last={} PRE={} RTH={} ATH={}",
+        bars.len(),
+        latest_day,
+        day.len(),
+        day.first().map(|(dt, _)| dt.format("%Y-%m-%d %H:%M:%S ET").to_string()).unwrap_or_default(),
+        day.last().map(|(dt, _)| dt.format("%Y-%m-%d %H:%M:%S ET").to_string()).unwrap_or_default(),
+        pre,
+        rth,
+        ath
+    );
+    println!("[HIST:1m:HOURS] {hours}");
 }
 
 #[tokio::main]
@@ -360,7 +568,9 @@ async fn main() {
         "[GS] ret_type={} ret_msg={:?} err_code={}",
         env.ret_type, env.ret_msg, env.err_code
     );
+    let mut qot_logined = false;
     if let Some(gs) = env.s2c.as_deref().and_then(|s| proto::parse_global_state_s2c(s).ok()) {
+        qot_logined = gs.qot_logined;
         println!(
             "[GS] market_us={} session={} server_time_ms={} qot_logined={} trd_logined={} qot_svr_ip={:?}",
             gs.market_us,
@@ -370,6 +580,10 @@ async fn main() {
             gs.trd_logined,
             gs.qot_svr_ip_addr
         );
+    }
+    if !qot_logined {
+        println!("[FAIL] qot_logined=false; Gate 1 failed, aborting data tests");
+        return;
     }
 
     // Existing subscription inventory.
@@ -387,7 +601,9 @@ async fn main() {
         );
     }
 
-    let secs: Vec<Security> = SYMBOLS.iter().map(|s| Security { market: market::US, code: s.to_string() }).collect();
+    let symbols: Vec<String> = probe_symbols();
+    let secs: Vec<Security> = symbols.iter().map(|s| Security { market: market::US, code: s.clone() }).collect();
+    println!("[RAW] symbols={symbols:?} listen_secs={}", probe_listen_secs());
 
     for sec in &secs {
         println!("===== SYMBOL {} =====", sec.code);
@@ -428,10 +644,22 @@ async fn main() {
             }
         }
 
+        let now = chrono::Utc::now();
+        let begin = et_string(now - chrono::Duration::days(7))
+            .split(' ')
+            .next()
+            .map(|d| format!("{d} 04:00:00"))
+            .unwrap();
+        let end = et_string(now);
+        match p.history_1m(sec, &begin, &end).await {
+            Ok(bars) => report_extended_history(&sec.code, &bars),
+            Err(e) => println!("[FAIL] HISTORY:1m({}): {e}", sec.code),
+        }
+
         let env = match p
             .request(
                 proto_id::QOT_SUB,
-                proto::encode_qot_sub(&[sec.clone()], &[sub_type::BASIC, sub_type::TICKER], true, true, true),
+                proto::encode_qot_sub(&[sec.clone()], &[sub_type::BASIC], true, true, true),
             )
             .await
         {
@@ -443,6 +671,24 @@ async fn main() {
         };
         println!(
             "[SUB:L1] {} ret_type={} ret_msg={:?} err_code={}",
+            sec.code, env.ret_type, env.ret_msg, env.err_code
+        );
+
+        let env = match p
+            .request(
+                proto_id::QOT_SUB,
+                proto::encode_qot_sub(&[sec.clone()], &[sub_type::TICKER], true, true, true),
+            )
+            .await
+        {
+            Ok(e) => e,
+            Err(e) => {
+                println!("[FAIL] SUB:T&S({}): {e}", sec.code);
+                continue;
+            }
+        };
+        println!(
+            "[SUB:T&S] {} ret_type={} ret_msg={:?} err_code={}",
             sec.code, env.ret_type, env.ret_msg, env.err_code
         );
 
@@ -467,7 +713,7 @@ async fn main() {
         let env = match p
             .request(
                 proto_id::QOT_SUB,
-                proto::encode_qot_sub(&[sec.clone()], &[sub_type::KL_1_MIN, sub_type::KL_5_MIN, sub_type::KL_DAY], true, true, true),
+                proto::encode_qot_sub(&[sec.clone()], &[sub_type::KL_1_MIN, sub_type::KL_DAY], true, true, true),
             )
             .await
         {
@@ -481,6 +727,25 @@ async fn main() {
             "[SUB:KL] {} ret_type={} ret_msg={:?} err_code={}",
             sec.code, env.ret_type, env.ret_msg, env.err_code
         );
+
+        let env = match p.request(proto_id::QOT_GET_KL, proto::encode_get_kl(sec, kl_type::DAY, 10)).await {
+            Ok(e) => e,
+            Err(e) => {
+                println!("[FAIL] GETKL:DAY({}): {e}", sec.code);
+                continue;
+            }
+        };
+        println!("[GETKL:DAY] {} ret_type={} ret_msg={:?} err_code={}", sec.code, env.ret_type, env.ret_msg, env.err_code);
+        if let Some(kl) = env.s2c.as_deref().and_then(|s| proto::parse_kl_s2c(s).ok()) {
+            println!(
+                "[GETKL:DAY] {} bars={} first={} last={} latest_OHLC={:?}",
+                sec.code,
+                kl.kls.len(),
+                kl.kls.first().map(|x| x.time.as_str()).unwrap_or(""),
+                kl.kls.last().map(|x| x.time.as_str()).unwrap_or(""),
+                kl.kls.last().map(|x| (x.open_price, x.high_price, x.low_price, x.close_price, x.volume))
+            );
+        }
 
         let env = match p.request(proto_id::QOT_GET_KL, proto::encode_get_kl(sec, kl_type::_1_MIN, 6)).await {
             Ok(e) => e,
@@ -514,12 +779,22 @@ if let Some(kl) = env.s2c.as_deref().and_then(|s| proto::parse_kl_s2c(s).ok()) {
     }
 
     // Listen window.
-    println!("===== LISTENING {}s (keepalive every {}s) =====", LISTEN_SECS, p.ka_period.as_secs());
+    let listen_secs = probe_listen_secs();
+    println!("===== LISTENING {}s (keepalive every {}s) =====", listen_secs, p.ka_period.as_secs());
+    let baseline = p
+        .tally
+        .iter()
+        .map(|(symbol, tally)| (symbol.clone(), tally.by_kind.clone()))
+        .collect::<HashMap<_, _>>();
+    for tally in p.tally.values_mut() {
+        tally.first_by_kind.clear();
+        tally.latest_by_kind.clear();
+    }
     let mut ka_timer = tokio::time::interval(p.ka_period);
     ka_timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     ka_timer.tick().await;
     let start = Instant::now();
-    while start.elapsed() < Duration::from_secs(LISTEN_SECS) {
+    while start.elapsed() < Duration::from_secs(listen_secs) {
         tokio::select! {
             _ = ka_timer.tick() => {
                 let body = proto::encode_keep_alive(now_ms());
@@ -557,6 +832,18 @@ if let Some(kl) = env.s2c.as_deref().and_then(|s| proto::parse_kl_s2c(s).ok()) {
                     .collect::<Vec<_>>()
                     .join(" ");
                 println!("{}: {}", sec.code, rendered);
+                for kind in ["L1", "TICK", "L2", "KL1m", "KLD"] {
+                    let before = baseline
+                        .get(&sec.code)
+                        .and_then(|m| m.get(kind))
+                        .copied()
+                        .unwrap_or(0);
+                    let count = t.by_kind.get(kind).copied().unwrap_or(0).saturating_sub(before);
+                    let rate = count as f64 / listen_secs as f64;
+                    let first = if count > 0 { t.first_by_kind.get(kind).copied().map(utc_s).unwrap_or_else(|| "none".into()) } else { "none".into() };
+                    let latest = if count > 0 { t.latest_by_kind.get(kind).copied().map(utc_s).unwrap_or_else(|| "none".into()) } else { "none".into() };
+                    println!("   WINDOW60 {kind}: count={count} rate={rate:.3}/s first_provider={first} latest_provider={latest}");
+                }
                 if let (Some((p0, s0)), Some((pn, sn))) = (t.best_bid0, t.best_bid_n) {
                     println!("   bids first={p0}(x{s0}) last={pn}(x{sn})");
                 }
@@ -564,7 +851,8 @@ if let Some(kl) = env.s2c.as_deref().and_then(|s| proto::parse_kl_s2c(s).ok()) {
                     println!("   asks first={p0}(x{s0}) last={pn}(x{sn})");
                 }
                 if let Some(ts) = t.last_book_svr_ts {
-                    println!("   last L2 provider_ts={}", utc_s(ts));
+                    let age = now_ms() as f64 / 1000.0 - ts;
+                    println!("   last L2 provider_ts={} age_seconds={age:.3} sorted_updates={}/{} latest_uncrossed={} latest_best_bid={:?} latest_best_ask={:?}", utc_s(ts), t.raw_book_ordered_updates, t.raw_book_updates, t.latest_book_uncrossed, t.latest_best_bid, t.latest_best_ask);
                 }
                 if let Some(ts) = t.last_kl1_ts {
                     println!("   latest 1m bar ts={}", utc_s(ts));

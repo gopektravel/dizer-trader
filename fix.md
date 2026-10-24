@@ -1,0 +1,1 @@
+I need to fix the test helper. Let us look at the full runAttempt helper in the test and adjust it properly. Also many failures involve re-entries - the cumulative bars need to be fed in a way that the HammerWindowTracker can re-arm properly. Let us fix the helper in the test file.

@@ -19,8 +19,9 @@
  *     entitlement is not reliably available across sessions.
  *   - It never secretly substitutes its L1 tape for Moomoo's L2 book, and it
  *     never pretends depth exists when it doesn't.
- *   - dataQuality is only ever DELAYED (honest) or DISCONNECTED/UNAVAILABLE when
- *     the backend is unreachable - never synthesized to REALTIME.
+ *   - dataQuality starts DELAYED and becomes REALTIME only after a genuine push whose
+ *     provider timestamp is within 60 seconds of the local clock; stale pushes remain
+ *     DELAYED and an unreachable backend remains DISCONNECTED.
  *
  * Credentials NEVER appear here or in any frontend config; the backend reads
  * WEBULL_* secrets from its own environment.
@@ -31,6 +32,7 @@ import {
   DayContextSnapshot,
   Level1Quote,
   MarketDataCapabilities,
+  MarketDataFeed,
   MarketDataProviderStatus,
   MarketDataTrade,
   Timeframe,
@@ -53,7 +55,38 @@ import {
 import { invoke } from '@tauri-apps/api/core';
 import { listen, UnlistenFn } from '@tauri-apps/api/event';
 import { isTauriRuntime } from '../../broker/tradezero/mappers';
+import { formatExtendedHistorySummary } from '../historicalBars';
 import { rtLog } from '../rtLog';
+import { BoundedReconnect } from '../reconnect';
+import { createTradeIdDeduper } from '../tradeDedup';
+import type { HistoricalRequestClass } from '../MarketDataProvider';
+
+/**
+ * Monotonic per-request id used to make an abandoned request actually STOP.
+ *
+ * A Tauri command cannot be cancelled from JS: once `invoke()` rejects on timeout, the Rust
+ * task keeps running. The backend therefore keys a cancellation flag on this id, so a
+ * superseded 10,000-bar walk stops claiming app-key rate-limit slots instead of paging to
+ * completion behind whatever the user is now looking at.
+ */
+let barsRequestSeq = 0;
+function nextBarsRequestId(): number {
+  barsRequestSeq += 1;
+  return barsRequestSeq;
+}
+
+/**
+ * Per-symbol timing for the LAST completed Webull bars request.
+ *
+ * Reported separately from the manager's own timings because the manager measures the whole
+ * seed (queueing + every candidate), which cannot distinguish "Webull was slow" from "Webull
+ * was queued behind another Webull request". These are the provider's own numbers.
+ */
+export interface WebullHistoryMetric {
+  requestClass: HistoricalRequestClass;
+  requestMs: number;
+  completedAtMs: number;
+}
 
 export interface WebullQuoteState {
   lastQuote: WebullQuote | null;
@@ -71,6 +104,20 @@ const EMPTY_WEBULL_QUOTE_STATE: WebullQuoteState = {
 
 export class WebullMarketDataProvider implements MarketDataProvider {
   public readonly name = 'Webull';
+  /**
+   * Maximum wall-clock budget for ONE Webull bars request, and also the point at which an
+   * abandoned request is actively cancelled.
+   *
+   * This MUST stay below the caller's own bound. It previously sat at 180,000 ms against a
+   * manager seed timeout of 65,000 ms - the child outlived its parent by 2.7x, so a hung
+   * Webull outlasted the seed that was waiting for it and kept occupying the process-wide
+   * rate queue. A provider budget that exceeds its caller's is not a budget; it is a leak.
+   *
+   * 45,000 ms is a genuine measured allowance: a deep walk is nine paced pages, which is
+   * ~19 s at the production spacing and ~19 s at the sandbox spacing, plus queueing behind
+   * one in-flight paint. It is not a blanket reduction of history - coverage is unchanged.
+   */
+  public readonly historicalRequestTimeoutMs = 45_000;
 
   private status: MarketDataProviderStatus = {
     connected: false,
@@ -83,15 +130,31 @@ export class WebullMarketDataProvider implements MarketDataProvider {
   };
 
   private quoteStates = new Map<string, WebullQuoteState>();
+  /** Last completed bars request per symbol, keyed by class. Diagnostic surface only. */
+  private readonly lastHistoryMetricBySymbol = new Map<string, WebullHistoryMetric>();
   /** Cached REST day-context snapshots per symbol (feed L1 day stats + tape seed). */
   private snapshots = new Map<string, WebullSnapshot>();
   private quoteListeners = new Set<QuoteCallback>();
   private tradeListeners = new Set<TradeCallback>();
   private statusListeners = new Set<(status: MarketDataProviderStatus) => void>();
 
+  /**
+   * Provider-native trade-id de-duplication (Webull supplies `tradeId`). Drops a replayed
+   * print after a reconnect; never drops a genuine trade that merely shares price/size/time.
+   */
+  private readonly tradeDedup = createTradeIdDeduper();
+
   private unlistenFns: UnlistenFn[] = [];
   private listening = false;
   private bindPromise: Promise<UnlistenFn[]> | null = null;
+
+  /**
+   * M7 self-healing: bounded backoff reconnect loop (active only inside the Tauri
+   * runtime). Re-invokes `webull_connect` (idempotent) and re-asserts desired subs.
+   */
+  private reconnectRegime: BoundedReconnect | null = null;
+  /** DESIRED Level 1 subscriptions — what we asked for, re-asserted after reconnect. */
+  private readonly desiredQuoteSymbols = new Set<string>();
 
   public async connect(): Promise<void> {
     if (!isTauriRuntime()) {
@@ -102,6 +165,38 @@ export class WebullMarketDataProvider implements MarketDataProvider {
       });
       return;
     }
+    const healthy = await this.performConnectAttempt();
+    if (!healthy) {
+      // Automatic bounded-backoff recovery (M7): keeps trying until the backend is
+      // genuinely connected; resets the moment a later attempt lands healthy.
+      this.ensureReconnectRegime().schedule();
+    }
+  }
+
+  /** M7 manual [RETRY] bypassing any armed backoff (single-flight). */
+  public async recoverConnection(): Promise<void> {
+    if (!isTauriRuntime()) return;
+    await this.ensureReconnectRegime().runNow();
+  }
+
+  /** True while reconnecting or waiting out an automatic bounded-backoff retry. */
+  public isRecovering(): boolean {
+    return this.reconnectRegime?.active ?? false;
+  }
+
+  private ensureReconnectRegime(): BoundedReconnect {
+    if (!this.reconnectRegime) {
+      this.reconnectRegime = new BoundedReconnect(() => this.autoReconnectAttempt());
+    }
+    return this.reconnectRegime;
+  }
+
+  /**
+   * ONE transport attempt: bind events, invoke `webull_connect` (idempotent — never a
+   * second backend session), apply the authoritative snapshot. Returns true only when
+   * genuinely connected afterwards.
+   */
+  private async performConnectAttempt(): Promise<boolean> {
     if (!this.listening) {
       await this.bindBackendEvents();
     }
@@ -114,9 +209,33 @@ export class WebullMarketDataProvider implements MarketDataProvider {
       return null;
     });
     if (snapshot) this.applyStreamSnapshot(snapshot);
+    return snapshot !== null && this.status.connected;
+  }
+
+  /** Auto-retry attempt: reconnect and re-assert every DESIRED subscription. */
+  private async autoReconnectAttempt(): Promise<boolean> {
+    const healthy = await this.performConnectAttempt();
+    if (healthy) {
+      this.reassertDesiredSubscriptions();
+      this.reconnectRegime?.reset();
+    }
+    return healthy;
+  }
+
+  /** Re-issue every desired quote subscription after a transport heals. Idempotent. */
+  private reassertDesiredSubscriptions(): void {
+    for (const sym of this.desiredQuoteSymbols) {
+      void invoke<WebullStreamSnapshot>('webull_subscribe', { symbol: sym }).catch((err) =>
+        this.setStatus({ errorMessage: this.errorMessage(err) })
+      );
+    }
+    if (this.desiredQuoteSymbols.size > 0) {
+      rtLog('boundary-live.webull_resub', `restored ${this.desiredQuoteSymbols.size} quotes`);
+    }
   }
 
   public async disconnect(): Promise<void> {
+    this.reconnectRegime?.cancel();
     if (!isTauriRuntime()) {
       this.setStatus({ connected: false, dataQuality: 'DISCONNECTED', symbolsSubscribed: [] });
       return;
@@ -154,9 +273,18 @@ export class WebullMarketDataProvider implements MarketDataProvider {
     };
   }
 
+  /**
+   * Webull's quote/tick/history feeds are consolidated US market data, so every
+   * capability it declares is full-market eligible.
+   */
+  public getFeed(): MarketDataFeed {
+    return 'CONSOLIDATED';
+  }
+
   public subscribeQuotes(symbol: string): void {
     const sym = symbol.trim().toUpperCase();
     if (!sym) return;
+    this.desiredQuoteSymbols.add(sym);
     if (!this.quoteStates.has(sym)) {
       this.quoteStates.set(sym, { ...EMPTY_WEBULL_QUOTE_STATE });
     }
@@ -168,6 +296,7 @@ export class WebullMarketDataProvider implements MarketDataProvider {
   public unsubscribeQuotes(symbol: string): void {
     const sym = symbol.trim().toUpperCase();
     if (!sym) return;
+    this.desiredQuoteSymbols.delete(sym);
     this.quoteStates.delete(sym);
     this.snapshots.delete(sym);
     void invoke('webull_unsubscribe', { symbol: sym }).catch(() => undefined);
@@ -194,20 +323,69 @@ export class WebullMarketDataProvider implements MarketDataProvider {
   public async getHistoricalBars(
     symbol: string,
     timeframe: Timeframe,
-    limit?: number
+    limit?: number,
+    startIso?: string,
+    endIso?: string,
+    requestClass?: HistoricalRequestClass
   ): Promise<CandleBar[]> {
     const sym = symbol.trim().toUpperCase();
     if (!sym || !isTauriRuntime()) return [];
-    const bootstrap = await invoke<WebullBarBootstrap>('webull_get_bars', { symbol: sym }).catch(
-      (err) => {
-        this.setStatus({ errorMessage: this.errorMessage(err) });
-        return null;
+    // Every bars request carries an explicit CLASS and a cancellable REQUEST ID.
+    //
+    // CLASS tells the backend scheduler whether this is a paint path (`fast`, which
+    // overtakes queued background work) or background enrichment (`deep`). It defaults to
+    // `fast` so an unclassified call is never silently deprioritised.
+    //
+    // REQUEST ID is what makes a timed-out request actually STOP. A Tauri command future
+    // cannot be dropped from JS, so without this an abandoned 10,000-bar walk would keep
+    // paging and consuming the app-key rate limit that current work needs. On timeout - and
+    // only on timeout - `webull_cancel_bars` releases the slot.
+    const requestId = nextBarsRequestId();
+    const startedMs = Date.now();
+    // The backend's own budget is longer than the caller's (a 10k-bar walk needs nine paced
+    // pages). If the CALLER gives up first, the backend must be told, or the walk keeps
+    // running and keeps consuming the app-key rate limit. This timer fires only after the
+    // last moment the caller could still have used the answer.
+    const cancelTimer = setTimeout(() => {
+      void invoke('webull_cancel_bars', { requestId }).catch(() => undefined);
+    }, this.historicalRequestTimeoutMs);
+    let bootstrap: WebullBarBootstrap;
+    try {
+      bootstrap = await invoke<WebullBarBootstrap>('webull_get_bars', {
+        symbol: sym,
+        ...(startIso ? { startIso } : {}),
+        ...(endIso ? { endIso } : {}),
+        ...(limit !== undefined ? { limit } : {}),
+        requestClass: requestClass ?? 'fast',
+        requestId,
+      });
+    } catch (err) {
+      const message = this.errorMessage(err);
+      // A cancellation is not a provider fault: reporting it as one would demote a healthy
+      // Webull in the router merely because the caller stopped waiting.
+      if (!message.includes('superseded by newer work')) {
+        this.setStatus({ errorMessage: message });
       }
-    );
-    if (!bootstrap) return [];
+      throw new Error(message);
+    } finally {
+      clearTimeout(cancelTimer);
+    }
     const oneMinute = bootstrap.oneMinuteBars.map(webullBarToCandle);
     const fiveMinute = bootstrap.fiveMinuteBars.map(webullBarToCandle);
     const daily = bootstrap.dailyBars.map(webullBarToCandle);
+    this.lastHistoryMetricBySymbol.set(sym, {
+      requestClass: requestClass ?? 'fast',
+      requestMs: Date.now() - startedMs,
+      completedAtMs: Date.now(),
+    });
+    // The requested class is echoed on every delivery line. Without it a "slow history"
+    // investigation cannot tell a paint-critical request from background enrichment, and
+    // therefore cannot tell scheduling delay from provider latency.
+    rtLog(
+      'boundary-6.webull_normalized',
+      `${sym} class=${requestClass ?? 'fast'} ${formatExtendedHistorySummary(oneMinute)} ` +
+        `5m=${fiveMinute.length} D=${daily.length} requestMs=${Date.now() - startedMs}`
+    );
     // Honest timeframes: only 1m/5m/D are offered by the bootstrap. Never pretend to
     // backfill 10m/15m/1h (those require later aggregation and are never fabricated).
     let result: CandleBar[];
@@ -221,6 +399,14 @@ export class WebullMarketDataProvider implements MarketDataProvider {
       return [];
     }
     return limit ? result.slice(-limit) : result;
+  }
+
+  /**
+   * The most recent genuine Webull bars request timings for `symbol`, or null if none has
+   * completed. Read-only diagnostic surface; it feeds the before/after latency comparison.
+   */
+  public getLastHistoryMetric(symbol: string): WebullHistoryMetric | null {
+    return this.lastHistoryMetricBySymbol.get(symbol.trim().toUpperCase()) ?? null;
   }
 
   public async getDaySnapshot(symbol: string): Promise<DayContextSnapshot | null> {
@@ -311,6 +497,7 @@ export class WebullMarketDataProvider implements MarketDataProvider {
   }
 
   private onWebullQuote(quote: WebullQuote): void {
+    this.observeDataFreshness(quote.timestampMs);
     const state = this.quoteStates.get(quote.symbol) || { ...EMPTY_WEBULL_QUOTE_STATE };
     state.lastQuote = quote;
     this.quoteStates.set(quote.symbol, state);
@@ -319,6 +506,9 @@ export class WebullMarketDataProvider implements MarketDataProvider {
   }
 
   private onWebullTrade(trade: WebullTrade): void {
+    // De-duplicate by Webull's own trade id before any state update or emission.
+    if (!this.tradeDedup.admit(trade.symbol, trade.tradeId)) return;
+    this.observeDataFreshness(trade.timestampMs);
     const state = this.quoteStates.get(trade.symbol) || { ...EMPTY_WEBULL_QUOTE_STATE };
     state.lastTrade = trade;
     state.lastTradePrice = trade.price;
@@ -367,6 +557,12 @@ export class WebullMarketDataProvider implements MarketDataProvider {
     };
   }
 
+  private observeDataFreshness(timestampMs: number): void {
+    if (!Number.isFinite(timestampMs) || timestampMs <= 0) return;
+    const observed = Math.abs(Date.now() - timestampMs) <= 60_000 ? 'REALTIME' : 'DELAYED';
+    if (this.status.dataQuality !== observed) this.setStatus({ dataQuality: observed });
+  }
+
   private applyStreamSnapshot(snapshot: WebullStreamSnapshot): void {
     const connected = snapshot.state === 'CONNECTED' || snapshot.state === 'CONNECTING';
     this.setStatus({
@@ -376,6 +572,14 @@ export class WebullMarketDataProvider implements MarketDataProvider {
       errorMessage: snapshot.errorMessage ?? undefined,
       sessionPhase: snapshot.sessionPhase,
     });
+    // M7 self-healing: an ERROR/RECONNECTING backend means the transport dropped —
+    // schedule a bounded-backoff reconnect (resets the moment the stream heals).
+    // DISCONNECTED (idle) and CONNECTING (backend already retrying) never schedule.
+    if (snapshot.state === 'CONNECTED') {
+      this.reconnectRegime?.reset();
+    } else if (snapshot.state === 'ERROR' || snapshot.state === 'RECONNECTING') {
+      this.ensureReconnectRegime().schedule();
+    }
   }
 
   private setStatus(partial: Partial<MarketDataProviderStatus>): void {

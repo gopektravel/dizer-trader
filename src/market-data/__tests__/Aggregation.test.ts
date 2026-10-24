@@ -9,9 +9,10 @@
 import { describe, expect, it } from 'vitest';
 import { aggregateTo10m, aggregateToTimeframe, TEN_MINUTE_MS } from '../barAggregation';
 import type { CandleBar } from '../../types/marketData';
+import { etWallToMs } from '../../indicators/session';
 
-function oneMinute(symbol: string, timestamp: number, o: number, h: number, l: number, c: number, v: number): CandleBar {
-  return { symbol, timeframe: '1m', timestamp, open: o, high: h, low: l, close: c, volume: v };
+function oneMinute(symbol: string, timestamp: number, o: number, h: number, l: number, c: number, v: number, source?: string): CandleBar {
+  return { symbol, timeframe: '1m', timestamp, open: o, high: h, low: l, close: c, volume: v, source };
 }
 
 describe('aggregateTo10m', () => {
@@ -68,5 +69,39 @@ describe('aggregateTo10m', () => {
     const reversed = aggregateToTimeframe([b, a], TEN_MINUTE_MS, '10m');
     expect(forward).toEqual(reversed);
     expect(forward[0].close).toBe(102);
+  });
+
+  it('preserves provider provenance only when all source bars agree', () => {
+    const base = Math.floor(Date.now() / TEN_MINUTE_MS) * TEN_MINUTE_MS;
+    const a = oneMinute('AAPL', base, 100, 101, 99, 100, 500, 'Alpaca');
+    const b = oneMinute('AAPL', base + 60_000, 100, 103, 100, 102, 700, 'Alpaca');
+    expect(aggregateToTimeframe([a, b], TEN_MINUTE_MS, '10m')[0].source).toBe('Alpaca');
+    expect(aggregateToTimeframe([a, { ...b, source: 'Moomoo/OpenD' }], TEN_MINUTE_MS, '10m')[0].source).toBeUndefined();
+  });
+
+  it('derives PRE/RTH/ATH 10m candles from a real extended 04:00–20:00 ET 1m session (no fabrication, no RTH-only filtering)', () => {
+    // One dense extended hours session: 04:00–19:59 ET, 960 one-minute real bars.
+    const bars: CandleBar[] = [];
+    for (let minute = 4 * 60; minute < 20 * 60; minute += 1) {
+      bars.push(
+        oneMinute(
+          'SPY',
+          etWallToMs(2026, 9, 21, Math.floor(minute / 60), minute % 60, 'America/New_York'),
+          100, 101, 99, 100.5, 500,
+          'Moomoo/OpenD'
+        )
+      );
+    }
+    const out = aggregateTo10m(bars);
+    expect(out).toHaveLength(96); // 33 PRE + 39 RTH + 24 AH
+    expect(out[0].timeframe).toBe('10m');
+    expect(out[0].timestamp).toBe(etWallToMs(2026, 9, 21, 4, 0, 'America/New_York'));
+    expect(out[out.length - 1].timestamp).toBe(etWallToMs(2026, 9, 21, 19, 50, 'America/New_York'));
+    const preOpen = etWallToMs(2026, 9, 21, 9, 30, 'America/New_York');
+    const rthOpen = etWallToMs(2026, 9, 21, 16, 0, 'America/New_York');
+    expect(out.filter((c) => c.timestamp < preOpen)).toHaveLength(33);
+    expect(out.filter((c) => c.timestamp >= preOpen && c.timestamp < rthOpen)).toHaveLength(39);
+    expect(out.filter((c) => c.timestamp >= rthOpen)).toHaveLength(24);
+    expect(out.every((c) => c.source === 'Moomoo/OpenD')).toBe(true);
   });
 });

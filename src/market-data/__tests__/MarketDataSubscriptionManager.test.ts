@@ -7,10 +7,13 @@
  * Uses the honest closest-to-contract `FakeProvider` (real interface, real counters).
  */
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { etWallToMs } from '../../indicators/session';
 import { MarketDataProviderRegistry } from '../MarketDataProviderRegistry';
 import { MarketDataSubscriptionManager } from '../MarketDataSubscriptionManager';
 import { FakeProvider, makeBar, makeDepth, makeQuote, makeTrade } from './FakeProvider';
+
+afterEach(() => vi.useRealTimers());
 
 function newManager(): { manager: MarketDataSubscriptionManager; fake: FakeProvider } {
   const registry = new MarketDataProviderRegistry();
@@ -149,6 +152,23 @@ describe('per-symbol normalized buffers (multi-ticker, non-React accessible)', (
     fake.emitQuote(makeQuote('MSFT', 50));
     fake.emitQuote(makeQuote('AAPL', 100));
     expect(seen).toEqual(['AAPL']);
+  });
+
+  it('emits the dedicated monitoring bar stream for off-screen watched symbols', async () => {
+    const { manager, fake } = newManager();
+    await manager.watchSymbol('AAPL');
+    await manager.watchSymbol('MSFT');
+    manager.selectSymbol('AAPL');
+
+    const uiSeen: string[] = [];
+    const monitoringSeen: string[] = [];
+    manager.onBar((bar) => uiSeen.push(bar.symbol));
+    manager.onWatchedBar((bar) => monitoringSeen.push(bar.symbol));
+    fake.emitBar(makeBar('MSFT', '1m', 3000));
+    fake.emitBar(makeBar('AAPL', '1m', 4000));
+
+    expect(uiSeen).toEqual(['AAPL']);
+    expect(monitoringSeen).toEqual(['MSFT', 'AAPL']);
   });
 });
 
@@ -328,6 +348,84 @@ describe('trades (Time & Sales) buffer integrity', () => {
     const trades = manager.getSupplyStatus('AAPL').find((s) => s.capability === 'trades')!;
     expect(trades.connected).toBe(true);
     expect(trades.lastDataAtMs).toBeDefined();
+  });
+
+  it('builds the forming 1m candle only from real prints, then lets the official provider bar replace it', async () => {
+    // Keep this fixture inside a genuine market session. Using wall-clock "now" makes
+    // the history-retention gate correctly discard it whenever the suite runs overnight.
+    vi.useFakeTimers();
+    vi.setSystemTime(etWallToMs(2026, 9, 29, 10, 15, 'America/New_York'));
+    const minute = Math.floor(Date.now() / 60_000) * 60_000;
+    const registry = new MarketDataProviderRegistry();
+    const prior = {
+      ...makeBar('AAPL', '1m', minute - 60_000),
+      source: 'FakeFeed',
+    };
+    const fake = new FakeProvider('FakeFeed', [prior]);
+    registry.register(fake);
+    const manager = new MarketDataSubscriptionManager(registry);
+    await manager.watchSymbol('AAPL');
+    manager.selectSymbol('AAPL');
+
+    fake.emitTrade({ symbol: 'AAPL', source: 'FakeFeed', price: 101, size: 20, timestamp: minute + 1_000 });
+    fake.emitTrade({ symbol: 'AAPL', source: 'FakeFeed', price: 103, size: 30, timestamp: minute + 2_000 });
+    fake.emitTrade({ symbol: 'AAPL', source: 'FakeFeed', price: 100, size: 10, timestamp: minute + 3_000 });
+
+    const formingSeries = manager.getBarSeries('AAPL', '1m');
+    const forming = formingSeries[formingSeries.length - 1]!;
+    expect(forming).toMatchObject({
+      timestamp: minute,
+      open: 101,
+      high: 103,
+      low: 100,
+      close: 100,
+      volume: 60,
+      source: 'FakeFeed',
+    });
+
+    // Official bars remain authoritative and replace the provisional print-built minute.
+    fake.emitBar({
+      symbol: 'AAPL', timeframe: '1m', timestamp: minute,
+      open: 100.5, high: 104, low: 99.5, close: 102, volume: 1_000, source: 'FakeFeed',
+    });
+    const officialSeries = manager.getBarSeries('AAPL', '1m');
+    expect(officialSeries[officialSeries.length - 1]).toMatchObject({
+      timestamp: minute,
+      open: 100.5,
+      high: 104,
+      low: 99.5,
+      close: 102,
+      volume: 1_000,
+      source: 'FakeFeed',
+    });
+
+    // A delayed print cannot mutate a minute the provider has already finalized.
+    fake.emitTrade({ symbol: 'AAPL', source: 'FakeFeed', price: 110, size: 500, timestamp: minute + 59_000 });
+    const afterDelayed = manager.getBarSeries('AAPL', '1m');
+    expect(afterDelayed[afterDelayed.length - 1]).toMatchObject({
+      timestamp: minute,
+      high: 104,
+      close: 102,
+      volume: 1_000,
+    });
+
+    // The next genuine minute appends and starts its own real-print OHLC/volume.
+    fake.emitTrade({ symbol: 'AAPL', source: 'FakeFeed', price: 105, size: 7, timestamp: minute + 61_000 });
+    const nextMinute = manager.getBarSeries('AAPL', '1m');
+    expect(nextMinute[nextMinute.length - 1]).toMatchObject({
+      timestamp: minute + 60_000,
+      open: 105,
+      high: 105,
+      low: 105,
+      close: 105,
+      volume: 7,
+      source: 'FakeFeed',
+    });
+
+    // A differently sourced print cannot contaminate the selected provider series.
+    fake.emitTrade({ symbol: 'AAPL', source: 'OtherFeed', price: 999, size: 1, timestamp: minute + 62_000 });
+    const afterOtherSource = manager.getBarSeries('AAPL', '1m');
+    expect(afterOtherSource[afterOtherSource.length - 1].close).toBe(105);
   });
 
   it('clears the trade prints buffer on unwatch (no stale prints after cleanup)', async () => {

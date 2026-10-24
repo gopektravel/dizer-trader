@@ -3,7 +3,11 @@
  * Clean abstractions for candlestick bars, Level 1 quotes, and depth.
  */
 
+import type { MarketDataFeed } from '../market-data/feedEligibility';
+
 export type Timeframe = '1m' | '5m' | '10m' | '15m' | '1h' | 'D';
+
+export type { MarketDataFeed };
 
 export interface CandleBar {
   symbol: string;
@@ -18,6 +22,20 @@ export interface CandleBar {
   tradeCount?: number;
   /** Provider that produced this bar (M6 source identity — strategy layer needs it). */
   source?: string;
+  /**
+   * Feed class that produced this bar (CONSOLIDATED vs a single-exchange feed such as
+   * IEX). Stamped at normalization time so every consumer — routing, chart chrome,
+   * monitoring surfaces and the future strategy engine — can tell a full-market bar from
+   * a single-exchange one without re-deriving it from the provider name.
+   */
+  feed?: MarketDataFeed;
+  /**
+   * True ONLY for the current trading day's DAILY-chart DISPLAY candle derived from real
+   * intraday bars during premarket. It is served to the Daily chart via the manager's
+   * `getDailyChartSeries` and never enters `getDailyBars`, so strategy-engine and
+   * indicator consumers never treat it as provider daily truth.
+   */
+  intradayDerived?: boolean;
 }
 
 export interface Level1Quote {
@@ -39,6 +57,8 @@ export interface Level1Quote {
   timestamp: number;
   /** Provider that produced this quote (M6 source identity). */
   source?: string;
+  /** Feed class behind this quote (CONSOLIDATED vs single-exchange IEX). */
+  feed?: MarketDataFeed;
 }
 
 export interface Level2OrderBookEntry {
@@ -72,10 +92,40 @@ export interface MarketDataTrade {
   /** Raw provider trade-direction metadata (Moomoo Ticker.dir), preserved verbatim. */
   direction?: number;
   timestamp: number;
+  /** Feed class behind this print (CONSOLIDATED vs single-exchange IEX). */
+  feed?: MarketDataFeed;
 }
 
 /** Role of a provider in the composite terminal feed (informational advertising). */
 export type MarketDataProviderRole = 'PRIMARY_L2' | 'BACKUP_L1';
+
+/**
+ * WHY a provider is not serving, as a distinct value rather than a message string.
+ *
+ * The classification exists because `errorMessage` alone conflates causes with OPPOSITE
+ * correct responses. A capability that is simply unavailable in the CURRENT MARKET SESSION
+ * is not a broken provider: forcing it to look like one surrendered canonical historical
+ * ownership whenever an overnight/ATH subscription was politely declined.
+ *
+ * - `HEALTHY`                  provider operational. This is the absence of a fault.
+ * - `NOT_ELIGIBLE_THIS_SESSION` provider operational, but this capability/request is
+ *                              unavailable in the current market session. Retryable when
+ *                              session eligibility changes. MUST NOT demote the provider,
+ *                              MUST NOT surrender ownership, MUST NOT poison other
+ *                              capabilities.
+ * - `CAPABILITY_ERROR`         one specific capability genuinely failed; the provider and
+ *                              its other capabilities are otherwise fine.
+ * - `TRANSPORT_ERROR`          socket/connection/upstream transport failure.
+ * - `PROVIDER_ERROR`           provider broadly unhealthy.
+ * - `STALE`                    previously valid data stopped updating past its threshold.
+ */
+export type ProviderHealthState =
+  | 'HEALTHY'
+  | 'NOT_ELIGIBLE_THIS_SESSION'
+  | 'CAPABILITY_ERROR'
+  | 'TRANSPORT_ERROR'
+  | 'PROVIDER_ERROR'
+  | 'STALE';
 
 export interface MarketDataProviderStatus {
   connected: boolean;
@@ -85,6 +135,27 @@ export interface MarketDataProviderStatus {
   symbolsSubscribed: string[];
   lastHeartbeat?: string;
   errorMessage?: string;
+  /**
+   * Typed reason this provider/capability is not serving, when known.
+   *
+   * Health consumers MUST branch on this rather than on `errorMessage` being present.
+   * Crucially, `NOT_ELIGIBLE_THIS_SESSION` is NOT a fault: it must never reduce a routing
+   * score, never trigger historical-ownership yield, and never mark a capability ERROR.
+   * Absent means "no fault to report" and is treated as `HEALTHY` by `providerHealthFault`.
+   */
+  healthState?: ProviderHealthState;
+  /** The capability `healthState` applies to, when the fault is capability-scoped. */
+  healthScope?: MarketDataCapability;
+  /**
+   * True when the condition is expected to clear on its own without operator action
+   * (session rollover, provider retry). A non-retryable fault is one a human must fix.
+   */
+  healthRetryable?: boolean;
+  /**
+   * Backend-owned lifecycle chip text (e.g. 'OPEN D OFFLINE', 'STARTING OPEN D',
+   * 'WAITING FOR LOGIN') shown next to the provider name. Never a capability claim.
+   */
+  statusLabel?: string;
   /** US-equities session phase (Eastern time) reported by the data backend. */
   sessionPhase?: 'CLOSED' | 'PRE_MARKET' | 'REGULAR' | 'AFTER_HOURS';
   /** Informational role: Level 2 primary vs. Level 1 backup. Never implies signal. */
@@ -189,9 +260,16 @@ export type ProviderCapabilityState =
   | 'STALE' // connected + has data, but nothing inside the window
   | 'NOT VERIFIED' // connected + declared (even subscribed) but never observed delivering
   | 'UNAVAILABLE' // not declared, or routed-off, or disconnected
-  | 'ERROR'; // provider reports an error state for this feed
+  | 'NOT ELIGIBLE THIS SESSION' // provider up, but this capability is not served in the current session
+  | 'ERROR'; // provider reports a genuine error state for this feed
 
-export type ProviderConnectionState = 'OFFLINE' | 'CONNECTING' | 'CONNECTED' | 'ERROR';
+export type ProviderConnectionState =
+  | 'OFFLINE'
+  | 'CONNECTING'
+  | 'CONNECTED'
+  | 'ERROR'
+  | 'RECONNECTING' // self-healing in progress (backoff armed or connect attempt running)
+  | 'STALE'; // connected but no data for a session-live capability inside its window
 
 /**
  * One provider's honest view of a single capability in the Data Sources surface.
@@ -218,6 +296,12 @@ export interface ProviderHealth {
   connection: ProviderConnectionState;
   dataQuality: 'REALTIME' | 'DELAYED' | 'UNAVAILABLE';
   errorMessage?: string;
+  /**
+   * Optional lifecycle chip text rendered next to the provider name (e.g.
+   * 'OPEN D OFFLINE', 'STARTING OPEN D', 'WAITING FOR LOGIN'). Backend-owned states
+   * that matter to the user but are not a capability.
+   */
+  statusLabel?: string;
   sessionPhase?: MarketDataProviderStatus['sessionPhase'];
   role?: MarketDataProviderRole;
   depthCapable?: boolean;
@@ -231,4 +315,10 @@ export interface DataSourcesSnapshot {
   effective: Partial<Record<MarketDataCapability, string | null>>;
   /** Per-capability override (provider name or 'AUTO'). */
   overrides: Partial<Record<MarketDataCapability, string>>;
+  /** Providers currently reconnecting or waiting on an automatic retry (M7 self-healing). */
+  recovering: string[];
+  /** True while the RECONNECT ALL DATA action is running (single-flight). */
+  recoveringAll: boolean;
+  /** Browser-observed network-down flag (evidence, never the exclusive signal). */
+  networkOffline: boolean;
 }

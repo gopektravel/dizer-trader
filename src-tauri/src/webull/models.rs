@@ -52,7 +52,7 @@ fn opt_f64(value: &Option<String>) -> Option<f64> {
 // Wire models (raw Webull JSON payloads)
 // ---------------------------------------------------------------------------
 
-/// `GET /openapi/market-data/stock/snapshot` returns a JSON array of these.
+/// `GET /market-data/stocks/snapshots/list` returns a JSON array of these.
 #[derive(Debug, Clone, Deserialize)]
 pub struct RawSnapshot {
     #[serde(default)]
@@ -87,7 +87,7 @@ pub struct RawSnapshot {
     pub quote_time: Option<i64>,
 }
 
-/// `GET /openapi/market-data/stock/bars` returns a JSON array of these.
+/// Each symbol group from `POST /market-data/stocks/bars/list` contains these.
 #[derive(Debug, Clone, Deserialize)]
 pub struct RawBar {
     #[serde(default)]

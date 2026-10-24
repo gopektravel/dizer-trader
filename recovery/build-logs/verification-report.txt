@@ -1,0 +1,160 @@
+============================================================== 
+BETA 0.1.12 BUILD VERIFICATION REPORT 
+Generated 22/10/2026 22:28:06,25 
+BUILD EXIT CODE: 0 
+ 
+============================================================== 
+ 
+--- FULL BUILD LOG --- 
+=== BUILD START 22/10/2026 21:21:12,97 ===
+
+> dizer-trader@0.1.12 tauri
+> tauri build
+
+        Info Looking up installed tauri packages to check mismatched versions...
+        Warn The bundle identifier "com.dizertrader.app" set in `"tauri.conf.json" identifier` ends with `.app`. This is not recommended because it conflicts with the application bundle extension on macOS.
+     Running beforeBuildCommand `npm run build`
+
+> dizer-trader@0.1.12 build
+> tsc && vite build
+
+[36mvite v8.3.0 [32mbuilding client environment for production...[36m[39m
+transforming...
+✓ 2024 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                     0.60 kB │ gzip:   0.40 kB
+dist/assets/index-C9To8ryY.css    185.59 kB │ gzip:  20.44 kB
+dist/assets/app-Bp_d3_Cv.js         0.25 kB │ gzip:   0.21 kB
+dist/assets/image-CvILhNT5.js       0.61 kB │ gzip:   0.31 kB
+dist/assets/window-DODsPM-0.js     12.41 kB │ gzip:   2.96 kB
+dist/assets/index-C0LblD7S.js   1,210.13 kB │ gzip: 326.16 kB
+
+[33m[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+[32m✓ built in 14.12s[39m
+    Blocking waiting for file lock on build directory
+   Compiling dizer-trader v0.1.12 (C:\Users\jesse\OneDrive\Documenten\Paper Party\src-tauri)
+warning: method `as_str` is never used
+  --> src\bin\..\webull\bars_scheduler.rs:80:12
+   |
+65 | impl BarsRequestClass {
+   | --------------------- method in this implementation
+...
+80 |     pub fn as_str(self) -> &'static str {
+   |            ^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `queued_by_class` is never used
+   --> src\bin\..\webull\bars_scheduler.rs:272:12
+    |
+194 | impl BarsScheduler {
+    | ------------------ method in this implementation
+...
+272 |     pub fn queued_by_class(&self) -> (usize, usize) {
+    |            ^^^^^^^^^^^^^^^
+
+warning: static `BARS_SCHEDULER` is never used
+   --> src\bin\..\webull\bars_scheduler.rs:436:8
+    |
+436 | static BARS_SCHEDULER: std::sync::OnceLock<Arc<BarsScheduler>> = std::sync::OnceLock::new();
+    |        ^^^^^^^^^^^^^^
+
+warning: function `scheduler` is never used
+   --> src\bin\..\webull\bars_scheduler.rs:438:8
+    |
+438 | pub fn scheduler() -> &'static Arc<BarsScheduler> {
+    |        ^^^^^^^^^
+
+warning: unused variable: `spacing`
+   --> src\bin\bars_benchmark.rs:107:67
+    |
+107 | async fn test_2_fast_overtakes_queued_deep(client: &WebullClient, spacing: Duration) {
+    |                                                                   ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_spacing`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `err`
+   --> src\bin\bars_benchmark.rs:174:21
+    |
+174 |                 Err(err) => "other error",
+    |                     ^^^ help: if this is intentional, prefix it with an underscore: `_err`
+
+warning: unused variable: `spacing`
+   --> src\bin\bars_benchmark.rs:158:73
+    |
+158 | async fn test_3_cancelled_request_does_not_block(client: &WebullClient, spacing: Duration) {
+    |                                                                         ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_spacing`
+
+warning: `dizer-trader` (bin "bars_scheduler_conformance") generated 4 warnings
+warning: `dizer-trader` (bin "bars_benchmark") generated 3 warnings (run `cargo fix --bin "bars_benchmark" -p dizer-trader` to apply 3 suggestions)
+    Finished `release` profile [optimized] target(s) in 64m 18s
+       Built application at: C:\Users\jesse\OneDrive\Documenten\Paper Party\src-tauri\target\release\dizer-trader.exe
+        Info Patching C:\Users\jesse\OneDrive\Documenten\Paper Party\src-tauri\target\release\dizer-trader.exe with bundle type information: nsis
+        Info Target: x64
+     Running makensis to produce C:\Users\jesse\OneDrive\Documenten\Paper Party\src-tauri\target\release\bundle\nsis\Dizer Trader_0.1.12_x64-setup.exe
+    Finished 1 bundle at:
+        C:\Users\jesse\OneDrive\Documenten\Paper Party\src-tauri\target\release\bundle\nsis\Dizer Trader_0.1.12_x64-setup.exe
+
+=== BUILD END 22/10/2026 22:28:01,86 RC=0 ===
+ 
+--- ARTIFACT VERIFICATION --- 
+C:\Users\jesse\OneDrive\Documenten\Paper Party\recovery\verify-build.cjs:165
+                const re = new RegExp(key + '\\s*[=:]\\s*["\\']?[^"\\'\\s,}]{8,}');
+                                            ^^^^^^^^^^^^^^^^^^
+
+SyntaxError: missing ) after argument list
+    at wrapSafe (node:internal/modules/cjs/loader:1861:18)
+    at Module._compile (node:internal/modules/cjs/loader:1903:20)
+    at Object..js (node:internal/modules/cjs/loader:2060:10)
+    at Module.load (node:internal/modules/cjs/loader:1651:32)
+    at Module._load (node:internal/modules/cjs/loader:1443:12)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:154:5)
+    at node:internal/main/run_main_module:33:47
+
+Node.js v24.20.0
+ 
+--- WINDOWS-NATIVE ARTIFACT CHECKS --- 
+==============================================================================
+WINDOWS-NATIVE ARTIFACT CHECKS (no install performed)
+==============================================================================
+
+A. src-tauri/target/release/dizer-trader.exe
+   DOS magic        : "MZ"  (valid)
+   PE signature     : PE\0\0  (valid)
+   machine          : x86-64
+   optional hdr     : PE32+ (64-bit)
+   file type        : executable
+   --- Windows VERSION RESOURCE (read by the OS) ---
+   FileVersion      : 0.1.12
+   ProductVersion   : 0.1.12
+   ProductName      : Dizer Trader
+   CompanyName      : dizertrader
+   FileDescription  : Dizer Trader
+   OriginalFilename :
+   .rsrc section    : present (resources embedded)
+   size             : 6.946.304 bytes
+
+B. src-tauri/target/release/bundle/nsis/Dizer Trader_0.1.12_x64-setup.exe
+   DOS magic        : "MZ"  (valid)
+   PE signature     : PE\0\0  (valid)
+   machine          : x86
+   optional hdr     : PE32 (32-bit)
+   size             : 2.776.186 bytes
+   NSIS marker      : "Nullsoft" found
+   "0.1.12" refs    : 0 in the installer image
+
+==============================================================================
+CHECKS NOT PERFORMED (and therefore NOT claimed):
+  - the application was NOT installed, launched or replaced
+  - the 1-minute key-level drag was NOT re-verified on a live Windows desktop
+  - the candle-plot double-click behaviour was NOT re-verified natively
+  - no broker, provider, credential or OpenD interaction was performed
+==============================================================================
+ 
+=== VERIFICATION COMPLETE 22/10/2026 22:28:10,45 === 

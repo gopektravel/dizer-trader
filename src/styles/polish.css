@@ -1,0 +1,1429 @@
+/* ==========================================================================
+   Paper Party — interface polish pass 2
+
+   One block, appended, so the changes this pass made are reviewable as a unit
+   instead of being scattered through 2,000 lines of earlier decisions. Where a
+   rule here overrides an earlier one it says so, and says why.
+
+   The organising idea is HIERARCHY, not decoration: at every surface the thing a
+   trader scans for is the largest thing on it, and every fact about HOW a number
+   was produced is present but subordinate.
+
+   Sections:
+     1. Global visual system
+     2. Active-symbol chip (subtle continuity)
+     3. Chart header hierarchy
+     4. Quiet panel states
+     5. RADAR
+     6. TIME & SALES
+     7. LEVEL 2
+     8. System footer
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. GLOBAL VISUAL SYSTEM
+   -------------------------------------------------------------------------- */
+
+/* TABULAR NUMERALS EVERYWHERE A NUMBER IS COMPARED ACROSS CELLS.
+   Without this, a tape that updates in place visibly jitters as each digit
+   changes width, and columns of prices stop lining up. This is the single
+   highest-value typographic fix in the interface. */
+.mon-panel,
+.l2-panel,
+.tns-panel,
+.sys-footer,
+.dv-chart-tab,
+.tb-metrics,
+.capability-pill,
+.chart-state,
+.panel-state {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Consistent header heights for the panels that KEEP a header. Panels were previously
+   1-2px apart, which read as visual noise rather than as a set of aligned panels.
+
+   The three bottom panels (LEVEL 2 / TIME & SALES / RADAR) no longer render a
+   `.panel-header` at all: no title, no close control, no empty row. Their content starts
+   at the very top of the pane and their health/count cluster moved into the table's own
+   column row. Nothing is hidden to achieve that — the element is gone from the markup. */
+.panel-header {
+  min-height: 22px;
+  height: 22px;
+}
+
+/* ONE focus treatment across the terminal, keyboard-only so it never adds a
+   ring to a mouse click. */
+.tb-symbol-input:focus-visible,
+.mon-cb input[type='checkbox']:focus-visible,
+.mon-del-btn:focus-visible,
+.mon-add-btn:focus-visible,
+.hline-toggle:focus-visible,
+.tns-live-chip:focus-visible,
+.ws-reset-layout:focus-visible,
+.ws-paper-toggle:focus-visible {
+  outline: 1px solid var(--color-cyan);
+  outline-offset: 1px;
+}
+
+/* Subtle, consistent hover for the small interactive chips. */
+.hline-toggle:hover,
+.ws-reset-layout:hover,
+.ws-paper-toggle:hover,
+.tns-live-chip:hover {
+  border-color: var(--color-cyan);
+  color: var(--text-primary);
+}
+
+.ws-paper-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 12px;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  background-color: transparent;
+  border: 1px solid var(--border-dim);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 120ms ease, border-color 120ms ease, background-color 120ms ease;
+}
+
+/* --------------------------------------------------------------------------
+   SETTINGS — a compact overlay opened from the gear in the toolbar.
+   -------------------------------------------------------------------------- */
+
+.ws-settings-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 3px;
+  font-size: 14px;
+  line-height: 1;
+  background-color: transparent;
+  border: 1px solid var(--border-dim);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 120ms ease, border-color 120ms ease, background-color 120ms ease;
+}
+
+.ws-settings-toggle:hover,
+.ws-settings-toggle.active {
+  color: var(--color-cyan);
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+.ws-settings-toggle.active {
+  background-color: var(--color-cyan-bg);
+}
+
+.settings-panel {
+  position: absolute;
+  top: 32px;
+  right: 8px;
+  z-index: 60;
+  width: 360px;
+  max-height: calc(100% - 48px);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-mid);
+  border-radius: 5px;
+  background: var(--bg-panel);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+  font-family: var(--font-mono);
+  overflow: hidden;
+}
+
+.settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border-dim);
+  background: var(--bg-subpanel);
+}
+
+.settings-title {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--text-primary);
+}
+
+.settings-close {
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+}
+
+.settings-close:hover {
+  color: var(--text-primary);
+}
+
+.settings-body {
+  overflow-y: auto;
+  padding: 6px 10px 10px;
+}
+
+.settings-section {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border-dim);
+}
+
+.settings-section:last-child {
+  border-bottom: 0;
+}
+
+.settings-section-title {
+  margin: 0 0 5px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--color-cyan);
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+  font-size: 10px;
+}
+
+.settings-row-label {
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
+}
+
+.settings-row-value {
+  color: var(--text-primary);
+  font-weight: 700;
+  text-align: right;
+}
+
+.settings-toggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 0;
+  font-size: 10px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.settings-toggle input {
+  accent-color: var(--color-cyan);
+}
+
+.settings-status {
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.settings-status-LIVE { color: var(--color-green); }
+.settings-status-DELAYED { color: var(--color-cyan); }
+.settings-status-CACHED { color: var(--text-secondary); }
+.settings-status-STALE { color: var(--color-paper); }
+.settings-status-DISCONNECTED { color: var(--color-red); }
+
+.settings-detail {
+  margin-top: 4px;
+  font-size: 9px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.settings-diag {
+  margin-top: 5px;
+  border-top: 1px dashed var(--border-dim);
+  padding-top: 4px;
+}
+
+.settings-diag-row {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr 0.6fr;
+  gap: 6px;
+  font-size: 9px;
+  color: var(--text-muted);
+  padding: 1px 0;
+}
+
+.settings-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+
+.settings-action {
+  flex: 1 1 auto;
+  padding: 4px 8px;
+  border-radius: 3px;
+  border: 1px solid var(--border-dim);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.settings-action:hover:not(:disabled) {
+  border-color: var(--color-cyan);
+  color: var(--text-primary);
+}
+
+.settings-action:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.settings-action.danger {
+  border-color: rgba(255, 59, 48, 0.45);
+  color: var(--color-red);
+}
+
+
+.ws-paper-toggle.active {
+  color: var(--color-cyan);
+  border-color: rgba(56, 189, 248, 0.45);
+  background-color: var(--color-cyan-bg);
+}
+
+/* A quiet count of open paper positions, so the button states that a position exists
+   without a second label. */
+.ws-paper-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--color-cyan);
+  color: #08101c;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.ws-paper-toggle.has-positions {
+  color: var(--text-primary);
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+/* Tooltips: the standard `title` attribute renders the browser's own tooltip,
+   which cannot be styled. These rules normalise every custom affordance that
+   stands in for one, so a compact cell and a row behave the same on hover. */
+.sym-chip,
+.radar-range,
+.tns-row,
+.l2-row,
+.mon-row {
+  cursor: default;
+}
+
+/* --------------------------------------------------------------------------
+   2. ACTIVE-SYMBOL CHIP  (subtle continuity, one fact stated four times)
+   -------------------------------------------------------------------------- */
+
+.sym-chip {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--color-cyan);
+  background-color: var(--color-cyan-bg);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 2px;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.sym-chip-md {
+  font-size: 9.5px;
+  padding: 1px 5px;
+  margin-left: 6px;
+}
+
+.sym-chip-sm {
+  font-size: 9px;
+  padding: 0 4px;
+  margin-left: 4px;
+}
+
+/* "No symbol" is an honest absence, not an accent. */
+.sym-chip-none {
+  color: var(--text-muted);
+  background-color: transparent;
+  border-color: var(--border-dim);
+}
+
+/* --------------------------------------------------------------------------
+   3. CHART HEADER HIERARCHY + QUIET SUPPLY HEALTH
+
+   ONE header per chart, and it is the Dockview tab:
+
+     AAPL · 10 MIN   ●
+
+   The pane beneath is pure plot. CLEANUP PASS: the permanent status badges
+   (`SESSION AGG`, `PRE 33`, `DERIVED FROM 1M`) and the `LIVE`/`CONNECTED` feed pill are
+   GONE from the row. The badges moved into the tab tooltip (they explain the software,
+   not the trade) and feed health collapsed to a dot that only grows a word when
+   something is actually wrong.
+   -------------------------------------------------------------------------- */
+
+/* THE dominant element in the chart header. Timeframe first, instrument folded
+   into the same line, one size, no second row. */
+.dv-chart-tab-headline {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--text-primary);
+  white-space: nowrap;
+  flex: none;
+}
+
+/* The active chart gets the same accent the group already uses for the selected
+   tab, so "which chart am I looking at" needs no extra colour. */
+.dvp-dock {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.dvp-dock .dvp-dockview {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* The quiet feed indicator, right-aligned and allowed to shrink first so the
+   headline is the last thing a narrow panel loses. */
+.dv-chart-tab-health {
+  margin-left: auto;
+}
+
+/* --------------------------------------------------------------------------
+   SUPPLY HEALTH — one indicator, four tones, and a word ONLY when it matters.
+
+   Healthy (LIVE / connected-awaiting-first-delivery): a bare dot. The trader does not
+   need to be told the feed is fine. STALE / DELAYED / ERROR / UNAVAILABLE add the word
+   because those are the states that change a decision. The full sentence is always in
+   the tooltip, so nothing is lost by staying quiet.
+   -------------------------------------------------------------------------- */
+
+.supply-health {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  white-space: nowrap;
+  cursor: help;
+}
+
+.supply-health-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--text-muted);
+}
+
+.supply-health-label {
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.supply-health-ok .supply-health-dot {
+  box-shadow: 0 0 5px rgba(0, 200, 83, 0.5);
+}
+
+.supply-health-warn .supply-health-label {
+  color: #f59e0b;
+}
+
+.supply-health-error .supply-health-label {
+  color: var(--color-red);
+}
+
+.supply-health-off .supply-health-label {
+  color: var(--text-muted);
+}
+
+.dv-chart-tab-health .supply-health-label {
+  font-size: 7px;
+}
+
+/* --------------------------------------------------------------------------
+   4. QUIET PANEL STATES
+
+   An empty panel is a normal condition, not an alarm. These are deliberately
+   smaller and quieter than the old full-panel prompt, and a real ERROR is still
+   red and still carries the provider's own message.
+   -------------------------------------------------------------------------- */
+
+.panel-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex: 1;
+  min-height: 0;
+  padding: 14px 12px;
+  text-align: center;
+}
+
+.panel-state-text {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.panel-state-text.compact {
+  font-size: 9px;
+}
+
+.panel-state-detail {
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  line-height: 1.45;
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
+  max-width: 34em;
+  user-select: text;
+  cursor: help;
+}
+
+/* Chart panes use a chart-scoped class so the overlay never inherits the panel
+   flex rules above. */
+.chart-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 100%;
+  padding: 12px;
+  text-align: center;
+}
+
+.chart-state-text {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.chart-state-detail {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  max-width: 36em;
+  user-select: text;
+  cursor: help;
+}
+
+/* --------------------------------------------------------------------------
+   5. RADAR
+
+   Column set: SYMBOL | LAST | DAY RANGE POSITION | STATE | TRACK / ARM.
+   The LEVEL summary moved into the row tooltip so the range bar gets the width
+   it needs — no information was dropped, only relocated.
+   -------------------------------------------------------------------------- */
+
+/* The radar has NO panel header. Its column row carries the `+ ADD` control instead, so
+   the table begins at the very top of the pane with no title strip reserved above it. */
+.mon-head-tools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+/* Rows are taller than the previous 3px-padding rows: the table now has room to
+   breathe and the range bar is legible without a magnifier. The column GAP matters as
+   much as the widths: at 4px the right-aligned LAST and the left-aligned DAY RANGE read
+   as one string ("LAST DAY RANGE") in the header.
+
+   SEVEN compact columns: SYMBOL | LAST | RANGE | STATE | LEVELS | PAPER | TRACK.
+   There is deliberately NO separate SIZE column: the planned (ATR-derived) size is stated
+   in the PAPER cell, so a second column would only cost width. Every track uses
+   `minmax(0, …)` so columns SHRINK to fit the panel rather than forcing a horizontal
+   scrollbar; the container queries below drop the least-critical columns at narrow
+   widths instead of clipping them. */
+.radar-panel {
+  /* Container queries key off the PANEL's own width, not the viewport. */
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.mon-head,
+.mon-row {
+  grid-template-columns:
+    minmax(46px, 1.2fr)   /* SYMBOL */
+    minmax(72px, 1.4fr)   /* LAST + tiny day range */
+    minmax(48px, 1fr)     /* KEY LEVEL */
+    minmax(56px, 1.2fr)   /* SETUP */
+    minmax(44px, 0.9fr)   /* DISTANCE */
+    minmax(64px, 1.4fr)   /* STATUS */
+    auto;                 /* TRACK + delete */
+  gap: 5px;
+  min-width: 0;
+}
+
+/*
+ * RESPONSIVE COLLAPSE. As the panel narrows, secondary information yields in a fixed order so
+ * the ESSENTIAL columns (symbol, last, level, status, tracking) are never clipped:
+ *   ≤ 420px  the DISTANCE column is dropped (still in the tooltip).
+ *   ≤ 340px  the SETUP word is dropped (still in the tooltip).
+ *   ≤ 300px  the KEY LEVEL price is dropped.
+ * Nothing essential is removed by `overflow: hidden`; the grid genuinely reflows.
+ */
+@container (max-width: 420px) {
+  .mon-head,
+  .mon-row {
+    grid-template-columns:
+      minmax(46px, 1.3fr)
+      minmax(72px, 1.5fr)
+      minmax(48px, 1fr)
+      minmax(56px, 1.2fr)
+      minmax(64px, 1.5fr)
+      auto;
+  }
+  .radar-head .mon-head-dist,
+  .radar-row .radar-distance {
+    display: none;
+  }
+}
+
+@container (max-width: 340px) {
+  .mon-head,
+  .mon-row {
+    grid-template-columns:
+      minmax(46px, 1.4fr)
+      minmax(70px, 1.6fr)
+      minmax(48px, 1fr)
+      minmax(64px, 1.5fr)
+      auto;
+  }
+  .radar-head .mon-head-setup,
+  .radar-row .radar-setup {
+    display: none;
+  }
+}
+
+@container (max-width: 300px) {
+  .mon-head,
+  .mon-row {
+    grid-template-columns:
+      minmax(46px, 1.5fr)
+      minmax(70px, 1.7fr)
+      minmax(64px, 1.5fr)
+      auto;
+  }
+  .radar-head .mon-head-level,
+  .radar-row .radar-keylevel {
+    display: none;
+  }
+}
+
+.mon-row {
+  position: relative;
+  padding: 5px 8px;
+  row-gap: 2px;
+}
+
+.mon-head {
+  padding: 4px 8px 3px;
+}
+
+.mon-head-label.mon-head-right {
+  text-align: right;
+}
+
+.mon-head-label.mon-head-actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------------------
+   NEAREST ARMED LEVEL — the compact proximity cell.
+
+   One direction permission and one dot. Closeness is encoded in the dot's SIZE as well as
+   its tone, so the ordering is still legible in a greyscale screenshot and does not depend
+   on colour vision. Nothing animates and the row is never highlighted: this is a status
+   readout, not an alert. The five tones run quiet -> loud exactly as the band ladder in
+   `src/universe/keyLevelProximity.ts` runs FAR -> AT_LEVEL; that module owns the numbers,
+   this only paints them.
+   --------------------------------------------------------------------------- */
+
+.mon-head-label.mon-head-level {
+  text-align: left;
+  white-space: nowrap;
+}
+
+.radar-level {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
+  min-width: 0;
+  line-height: 1.1;
+}
+
+/*
+ * LINE 1 — the arming summary, counted from this symbol's KEY LEVELS.
+ *
+ * This is the ONLY place a ticker's arming is stated, and it is emphatically not the
+ * deprecated `TickerEntry.armed`: `NO LEVELS` / `NONE ARMED` / `N ARMED` all come from
+ * `summarizeKeyLevels(...)` over `KeyLevel.armed`.
+ */
+.radar-level-sum {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+/* LINE 2 — direction permission + the proximity dot. */
+.radar-level-second {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.radar-level-dir {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+}
+
+.radar-level-count {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  opacity: 0.9;
+}
+
+.radar-prox-dot {
+  flex: none;
+  border-radius: 50%;
+  /* FAR: quiet and small. */
+  width: 4px;
+  height: 4px;
+  background: var(--text-muted);
+  opacity: 0.5;
+}
+
+/* APPROACHING: amber, but held back. */
+.radar-prox-dot[data-band='APPROACHING'] {
+  width: 5px;
+  height: 5px;
+  background: var(--color-paper);
+  opacity: 0.6;
+}
+
+/* NEAR: a clearly amber dot. */
+.radar-prox-dot[data-band='NEAR'] {
+  width: 6px;
+  height: 6px;
+  background: var(--color-paper);
+  opacity: 0.85;
+}
+
+/* VERY NEAR: unmistakable, still only one dot. */
+.radar-prox-dot[data-band='VERY_NEAR'] {
+  width: 8px;
+  height: 8px;
+  background: var(--color-paper);
+  opacity: 1;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.22);
+}
+
+/* AT LEVEL: the strongest restrained state — a solid amber dot inside a bright ring, which
+   is legible without animation and does not light up the whole row. */
+.radar-prox-dot[data-band='AT_LEVEL'] {
+  width: 9px;
+  height: 9px;
+  background: var(--color-paper);
+  opacity: 1;
+  box-shadow:
+    0 0 0 2px var(--text-primary),
+    0 0 0 3px var(--color-paper);
+}
+
+.radar-level-none .radar-level-sum {
+  opacity: 0.6;
+}
+
+/* A symbol with no price/level/ATR says so with an outlined dot rather than a filled grey
+   one, which could be misread as "far away" — and "far away" is a real measurement. */
+.radar-prox-dot-none {
+  width: 5px;
+  height: 5px;
+  background: transparent;
+  border: 1px dashed var(--border-bright);
+  opacity: 1;
+}
+
+/* ---------------------------------------------------------------------------
+   QA FIXTURE GALLERY (?radar-fixtures=1) — labelled as fixtures in the panel body so a
+   screenshot can never be mistaken for live data.
+   --------------------------------------------------------------------------- */
+
+.radar-fixture-note {
+  color: var(--color-cyan);
+}
+
+.radar-row-fixture {
+  cursor: default;
+}
+
+.radar-fixture-actions {
+  justify-content: flex-end;
+  overflow: hidden;
+}
+
+.radar-fixture-expect {
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------------------
+   QA FIXTURE GALLERIES (?l2-fixtures=1 / ?tape-fixtures=1)
+
+   The depth and tape galleries render the PRODUCTION panels, so the panel's own CSS is
+   untouched by this block; only the gallery frame around them is styled here.
+
+   Two things this frame must get right, because the screenshots are the evidence:
+     - the note is unmistakably labelled as fixtures, so a capture can never be mistaken
+       for live data;
+     - each panel frame is a REALISTIC panel height, because the claim under test is partly
+       a claim about how much of a real pane the book fills.
+   --------------------------------------------------------------------------- */
+
+.dvp-panel-fixtures {
+  overflow: auto;
+}
+
+.l2-fixtures {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 10px;
+  min-width: 420px;
+}
+
+.l2-fixtures-note {
+  padding: 7px 9px;
+  border: 1px dashed var(--color-cyan);
+  border-radius: 3px;
+  background: rgba(56, 189, 248, 0.06);
+  color: var(--color-cyan);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  line-height: 1.5;
+  letter-spacing: 0.03em;
+}
+
+.l2-fixtures-note code {
+  color: var(--text-primary);
+}
+
+.l2-fixture {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.l2-fixture-cap {
+  margin: 0;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 0.03em;
+  text-transform: none;
+}
+
+/* A realistic panel: enough rows to show the recovered height is being used, not so many
+   that the ladder is judged on a column nobody would ever see. */
+.l2-fixture-frame {
+  display: flex;
+  flex-direction: column;
+  height: 300px;
+  border: 1px solid var(--border-mid);
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--bg-panel);
+}
+
+.l2-fixture-frame > .panel {
+  flex: 1;
+  min-height: 0;
+}
+
+/* THE PROPORTIONS FRAME. Three cells in ONE row at the exact shares Dockview applies to
+   the lower row, so "the tape is materially narrower than the book" is a thing a single
+   screenshot shows rather than a thing the caption asserts. The basis is set inline from
+   `LOWER_ROW_SHARES`, so this frame cannot drift away from the real layout. */
+.l2-fixture-proportions {
+  flex-direction: row;
+}
+
+.l2-proportion-cell {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 0;
+  flex-shrink: 1;
+  min-width: 0;
+  border-right: 1px solid var(--border-mid);
+  overflow: hidden;
+  background: var(--bg-panel);
+}
+
+.l2-proportion-cell:last-child {
+  border-right: none;
+}
+
+/* RADAR is deliberately NOT rendered here. Standing up a second real panel just to occupy
+   space would be work with no evidentiary value — the claim under test is the width of the
+   book against the width of the tape, and the gap to RADAR is arithmetic. A labelled
+   placeholder makes the third share visible without pretending to test it. */
+.l2-proportion-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  background: var(--bg-subpanel);
+}
+
+/* LAST + the tiny inline day range share one column. The price is the readable number; the
+   range is a small marker beside it, never its own column. */
+.radar-last-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.radar-last {
+  text-align: right;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+/* KEY LEVEL — the nearest armed level's price, right-aligned like LAST so the two numbers
+   line up for comparison. A quiet "+N" marks additional armed levels (all in the tooltip). */
+.radar-keylevel {
+  text-align: right;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.radar-keylevel-count {
+  margin-left: 3px;
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--color-cyan);
+}
+
+/* SETUP — the setup the shown level permits. One word; the full permission set is in the
+   tooltip. Never widened into a setup the level does not permit. */
+.radar-setup {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* DISTANCE — signed percentage from the price to the shown level. The SIGN carries the
+   direction (above/below); the tone is restrained so it is not mistaken for a signal. */
+.radar-distance {
+  text-align: right;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.radar-distance.above { color: var(--color-green); }
+.radar-distance.below { color: var(--color-red); }
+
+/* STATUS — the projected strategy state. Colour distinguishes the actionable states
+   (NEAR LEVEL / AWAIT CONFIRM / READY / POSITION) from the quiet ones (WAITING / DISARMED). */
+.radar-status {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+}
+
+.radar-status-NEAR_LEVEL { color: var(--color-paper); }
+.radar-status-WAITING_FOR_CONFIRMATION { color: var(--color-cyan); }
+.radar-status-READY { color: var(--color-cyan); }
+.radar-status-PAPER_POSITION_OPEN { color: var(--text-primary); }
+.radar-status-ARMED { color: var(--text-secondary); }
+.radar-status-WAITING_FOR_LEVEL { color: var(--text-muted); }
+.radar-status-DISARMED { color: var(--text-muted); opacity: 0.7; }
+
+/* DAY RANGE POSITION — LOD ━━━━━●━━━━━ HOD
+
+   The marker is positioned as a percentage of the track, so its position IS the
+   real ratio. Tone is neutral-to-bright by BAND, never green/red: this is
+   "where in today's range", which is a different question from "up or down", and
+   colouring it green would imply a direction the range does not establish.
+
+   Beta 0.1.8: it now sits INLINE beside LAST and is deliberately tiny — it is secondary
+   information and must never grow into its own column or card. */
+.radar-range {
+  display: inline-flex;
+  align-items: center;
+  width: 22px;
+  min-width: 0;
+  cursor: help;
+  flex: none;
+}
+
+/* The `LOD`/`HOD` words are gone (interface cleanup pass): they competed with LAST for
+   attention and restated what the track already shows. The exact low/high/last live in
+   the tooltip. */
+.radar-range-track {
+  position: relative;
+  width: 22px;
+  min-width: 22px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--border-dim);
+}
+
+.radar-range-mark {
+  position: absolute;
+  top: 50%;
+  width: 3px;
+  height: 6px;
+  margin-left: -1.5px;
+  transform: translateY(-50%);
+  border-radius: 1px;
+  background: var(--text-primary);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55);
+}
+
+.radar-size { text-align: right; white-space: nowrap; font-size: 9px; }
+
+/* PAPER cell — one compact, self-contained column. A live position shows a coloured
+   direction+shares chip and a coloured P&L chip; an armed-but-flat symbol shows the armed
+   count and planned size; otherwise a quiet dash. It never forces a minimum width, so it
+   shrinks with the panel instead of scrolling the table. */
+.radar-paper {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 9px;
+  text-align: right;
+}
+
+.radar-paper-dir,
+.radar-paper-pnl {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.radar-paper-dir {
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.radar-paper-pnl {
+  font-variant-numeric: tabular-nums;
+}
+
+.radar-paper-armed {
+  color: var(--color-cyan);
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.radar-paper-none {
+  color: var(--text-muted);
+}
+
+.radar-head-paper {
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* At the narrowest widths the P&L chip yields to the direction+shares, which is the
+   essential fact; the full figures stay in the row tooltip. */
+@container (max-width: 300px) {
+  .radar-paper-pnl {
+    display: none;
+  }
+}
+
+.radar-context-menu {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% - 2px);
+  left: 6px;
+  min-width: 142px;
+  padding: 3px;
+  border: 1px solid var(--border-mid);
+  border-radius: 4px;
+  background: var(--bg-panel);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+
+.radar-context-menu button {
+  display: block;
+  width: 100%;
+  padding: 5px 7px;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--text-secondary);
+  text-align: left;
+  font: 700 9px var(--font-mono);
+}
+
+.radar-context-menu button:hover,
+.radar-context-menu button:focus-visible { background: var(--bg-hover); color: var(--text-primary); }
+.radar-context-menu button.danger { color: var(--color-red); border-top: 1px solid var(--border-dim); }
+
+.radar-range.tone-high .radar-range-mark {
+  background: var(--text-primary);
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.45);
+}
+
+.radar-range.tone-low .radar-range-mark {
+  background: var(--text-muted);
+}
+
+.radar-range-pct {
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 700;
+  color: var(--text-muted);
+  width: 2.4em;
+  text-align: right;
+  flex: none;
+}
+
+/* An unavailable range is an explicit marker, never an empty track that reads
+   as "at the low". */
+.radar-range-none {
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.radar-range-none-label {
+  border: 1px dashed var(--border-dim);
+  border-radius: 2px;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+
+/* Subtle active-symbol marker on the selected RADAR row. */
+.radar-sel-dot {
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  margin-left: 5px;
+  border-radius: 50%;
+  background: var(--color-cyan);
+  vertical-align: middle;
+}
+
+.radar-row .mon-actions {
+  justify-content: flex-end;
+}
+
+/* Track / ARM are the only destructive-ish controls in the row, so they keep
+   their labels (TRK / ARM) rather than becoming anonymous checkboxes. */
+.radar-row .mon-cb {
+  font-size: 7.5px;
+}
+
+/* --------------------------------------------------------------------------
+   6. TIME & SALES
+
+   Column set (in PRIORITY order): PRICE | SIZE, then the count / pace / health cluster.
+   That is the whole primary view. The tape is a NARROW companion strip beside the depth
+   ladder, and every column removed from it was a column the eye had to skip on the way to
+   the two numbers that matter.
+
+   `AT` (the quote-relative side label), the millisecond TIME clock and the venue EX column
+   are all GONE from the visible tape and all live in the row tooltip instead. They were
+   real facts and nothing was discarded - they simply do not belong in a strip whose entire
+   job is to be scannable in one glance, and which has to stay narrow enough that L2
+   remains the major panel.
+
+   SIDE IS NOW CARRIED BY COLOUR ACROSS THE WHOLE ROW rather than by a two-letter chip.
+   See `terminal.css`: `--tns-hue` / `--tns-on` per side, and `--tns-wash` per size tier.
+   The rules below are only the SIZE NUMBER emphasis, which stays deliberately quieter
+   than the block behind it - area carries magnitude, not a bolder digit.
+   -------------------------------------------------------------------------- */
+
+.tns-size-tier1 {
+  font-weight: 700;
+}
+
+.tns-size-tier2 {
+  font-weight: 800;
+}
+
+.tns-size-tier3 {
+  font-weight: 800;
+}
+
+/* Tape pace, computed from real print timestamps only. */
+.tns-pace {
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 700;
+  color: var(--text-muted);
+  padding: 0 4px;
+  border-left: 1px solid var(--border-dim);
+  cursor: help;
+}
+
+/* --------------------------------------------------------------------------
+   7. LEVEL 2
+
+   Column set: SIZE | BID | | ASK | SIZE [| ORD] [| age + health]
+
+   PRICE-BLOCK DESIGN (displayed-depth presentation pass). The book is read as three
+   bands — BIDS on the left, ASKS on the right, the inside market on the first row — and
+   the layout says so before any number is read:
+     - every half of every row carries a constant, restrained GREEN field (bid) or RED
+       field (ask), split exactly at the centre divider, so the panel reads as
+       LEFT/GREEN RIGHT/RED peripherally (depth, not a signal: no price or size number is
+       ever coloured by side);
+     - the best bid/ask row is separated by quiet hairlines above and below and its
+       prices brightened, because that is the row a momentum trader reads most;
+     - a large displayed size becomes a BLOCK that grows across its whole half — SPAN is
+       the level's share of the half on a log ladder, ALPHA steps with the band — so it is
+       findable without reading digits. See `depthIntensity.ts` and `terminal.css`.
+   Numerals are tabular (`.l2-book`) so columns stay aligned.
+   -------------------------------------------------------------------------- */
+
+/* THE HEATMAP FIELD ITSELF LIVES IN `terminal.css` (`.l2-fill`, `--l2-w`, `.band-N`).
+   `.l2-size-large` / `.l2-size-xlarge` are GONE on purpose: a rectangle drawn around the
+   digits was the insufficient treatment the displayed-depth pass replaced with a block
+   that spans the level's whole half.
+
+   What is left here is only what still needs a correction: the inside market's price
+   treatment. Restrained brightness and weight, no cyan glow — a glow reads as a signal,
+   and this row is simply where the spread is set.
+
+   NOTE the separation to keep when editing: `l2-fill-bid` / `l2-fill-ask` choose the HUE
+   and answer "which side"; `.band-N` chooses OPACITY and `--l2-w` chooses WIDTH, and they
+   answer "how much". No rule here may set a hue on `.l2-fill`, and no rule may make the
+   hue depend on price or size. */
+.l2-price-best {
+  color: #ffffff;
+  font-weight: 800;
+}
+
+/* --------------------------------------------------------------------------
+   8. SYSTEM FOOTER
+
+   Hard requirement: compact, and it must not steal meaningful chart space. One
+   fixed 18px row, no wrapping, no growth, and the dock above it takes all the
+   remaining space.
+   -------------------------------------------------------------------------- */
+
+.ws-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+
+.ws-main > .ws-center {
+  flex: 1;
+  min-height: 0;
+}
+
+.sys-footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 20px;
+  min-height: 20px;
+  padding: 0 10px;
+  overflow: hidden;
+  white-space: nowrap;
+  background-color: var(--bg-panel);
+  border-top: 1px solid var(--border-dim);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+  user-select: text;
+}
+
+.sys-footer-cell {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.sys-footer-clock {
+  /* Anchors the footer: session + countdown + DATA health sit left, the ET clock right. */
+  margin-left: auto;
+  color: var(--text-primary);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.sys-footer-tz {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.sys-footer-sep {
+  color: var(--border-bright);
+  user-select: none;
+  margin: 0 2px;
+}
+
+.sys-footer-countdown {
+  color: var(--text-secondary);
+  font-weight: 700;
+  margin-left: 2px;
+}
+
+.sys-footer-phase {
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+
+/* Phase accents are restrained: the session state is one word, not a banner. */
+.sys-footer-phase.phase-pre_market {
+  color: var(--color-cyan);
+}
+
+.sys-footer-phase.phase-regular {
+  color: var(--color-green);
+}
+
+.sys-footer-phase.phase-after_hours {
+  color: var(--color-paper);
+}
+
+.sys-footer-phase.phase-closed {
+  color: var(--text-muted);
+}
+
+.sys-footer-day {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.sys-footer-countdown {
+  color: var(--text-secondary);
+  font-weight: 700;
+}
+
+.sys-footer-none {
+  color: var(--text-muted);
+}
+
+.sys-footer-data {
+  gap: 4px;
+  font-weight: 700;
+}
+
+.sys-footer-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.sys-footer-dot.tone-live {
+  background: var(--color-green);
+  box-shadow: 0 0 5px rgba(0, 200, 83, 0.6);
+}
+
+.sys-footer-dot.tone-stale {
+  background: var(--color-paper);
+}
+
+.sys-footer-dot.tone-error {
+  background: var(--color-red);
+}
+
+.sys-footer-dot.tone-off {
+  background: var(--text-muted);
+}

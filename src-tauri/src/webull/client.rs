@@ -1,7 +1,7 @@
 // Paper Party — Webull Market Data backend client.
 //
 // Two transports, one honest feed:
-//   * Signed HTTPS (HMAC-SHA1) for the L1 snapshot, intraday bars, and — critically —
+//   * Signed HTTPS (HMAC-SHA256) for the L1 snapshot, intraday bars, and — critically —
 //     the streaming subscription management that tells the MQTT broker which symbols to
 //     push.
 //   * MQTT 3.1.1 over TLS for the actual real-time pushes (snapshot / quote / tick).
@@ -22,6 +22,7 @@ use super::crypto;
 use super::models::{
     AppQuote, AppTrade, RawBar, RawSnapshot, StreamSnapshot, StreamState, STALE_AFTER_MS,
 };
+use super::bars_scheduler::{self, BarsRequestClass};
 use super::protocol::{self, PACKET_CONNACK, PACKET_PUBLISH};
 use crate::alpaca::models::session_phase;
 
@@ -29,6 +30,64 @@ const CATEGORY: &str = "US_STOCK";
 const HTTP_TIMEOUT_SECS: u64 = 30;
 const MQTT_KEEPALIVE_SECS: u64 = 30;
 const READ_POLL_MS: u64 = 200;
+const PROD_BARS_REQUEST_SPACING_MS: u64 = 1_050;
+const SANDBOX_BARS_REQUEST_SPACING_MS: u64 = 2_050;
+
+/// Webull documents the historical-bars endpoint at one request per second per app key.
+/// Commands create short-lived clients concurrently, so pacing must be process-wide.
+///
+/// Pacing itself is delegated to the shared scheduler in `super::bars_scheduler`. This
+/// module only declares the ENVIRONMENT-SPECIFIC SPACING; the scheduler decides who goes
+/// next and in what order. The published limits (2026-08) are sandbox 30/60s and
+/// production 60/60s.
+fn bars_request_spacing(sandbox: bool) -> Duration {
+    Duration::from_millis(if sandbox {
+        SANDBOX_BARS_REQUEST_SPACING_MS
+    } else {
+        PROD_BARS_REQUEST_SPACING_MS
+    })
+}
+
+/// Per-request scheduling context, carried through every page of a walk.
+///
+/// One decision - is this the paint path or background enrichment, and has the caller
+/// already given up - therefore applies to the whole request instead of being re-guessed at
+/// each layer. Without it a deep walk could not be distinguished from a chart paint, and an
+/// abandoned request could not stop consuming rate-limit slots.
+#[derive(Clone, Default)]
+pub struct BarsRequestContext {
+    /// Which paint path this request belongs to. Drives queue priority.
+    pub class: BarsRequestClass,
+    /// Cooperative cancellation flag controlled by the frontend's request id.
+    pub cancel: Option<Arc<AtomicBool>>,
+}
+
+impl BarsRequestContext {
+    pub fn fast() -> Self {
+        Self {
+            class: BarsRequestClass::FastPaint,
+            cancel: None,
+        }
+    }
+
+    pub fn deep(cancel: Option<Arc<AtomicBool>>) -> Self {
+        Self {
+            class: BarsRequestClass::DeepEnrichment,
+            cancel,
+        }
+    }
+
+    pub fn with_cancel(mut self, cancel: Option<Arc<AtomicBool>>) -> Self {
+        self.cancel = cancel;
+        self
+    }
+
+    /// True once the caller has given up. Distinct from a provider failure: no request is
+    /// sent, and no partial series is ever fabricated in its place.
+    fn is_cancelled(&self) -> bool {
+        bars_scheduler::is_cancelled(&self.cancel)
+    }
+}
 
 // ---------------------------------------------------------------------------
 // Errors
@@ -39,6 +98,10 @@ pub enum WebullError {
     Missing(&'static str),
     Http(String),
     Decode(String),
+    /// The caller gave up before the request completed. This is NOT a provider failure and
+    /// must never be presented as one: no request reached Webull, so there is nothing to
+    /// record against the provider's health, and no partial series may be salvaged.
+    Cancelled,
 }
 
 impl WebullError {
@@ -47,7 +110,15 @@ impl WebullError {
             WebullError::Missing(name) => format!("{} is not set in the backend environment.", name),
             WebullError::Http(message) => message.clone(),
             WebullError::Decode(message) => format!("Failed to decode Webull response: {}", message),
+            WebullError::Cancelled => {
+                "Webull bars request was superseded by newer work.".to_string()
+            }
         }
+    }
+
+    /// True for caller-side abandonment. Callers must NOT treat this as provider trouble.
+    pub fn is_cancelled(&self) -> bool {
+        matches!(self, WebullError::Cancelled)
     }
 }
 
@@ -74,6 +145,68 @@ fn env_var(name: &'static str) -> Result<String, WebullError> {
         .map(|value| value.trim().to_string())
         .filter(|value| !value.is_empty())
         .ok_or(WebullError::Missing(name))
+}
+
+fn webull_uses_sandbox(value: Option<&str>) -> bool {
+    matches!(value.map(|v| v.trim().to_ascii_lowercase()).as_deref(), Some("sandbox" | "test" | "testing"))
+}
+
+fn historical_bars_body(
+    symbol: &str,
+    timespan: &str,
+    count: usize,
+    start_ms: Option<i64>,
+    end_ms: Option<i64>,
+) -> String {
+    let mut body = serde_json::json!({
+        "symbols": [symbol],
+        "category": CATEGORY,
+        "timespan": timespan,
+        "count": count.clamp(1, WebullClient::WEBULL_BARS_MAX_COUNT).to_string(),
+        "real_time_required": true,
+        "trading_sessions": "PRE,RTH,ATH"
+    });
+    if let Some(start) = start_ms {
+        body["start_time"] = serde_json::json!(start);
+    }
+    if let Some(end) = end_ms {
+        body["end_time"] = serde_json::json!(end);
+    }
+    body.to_string()
+}
+
+#[derive(serde::Deserialize)]
+struct BatchBarsResponse {
+    #[serde(default)]
+    result: Vec<SymbolBarsResponse>,
+}
+
+#[derive(serde::Deserialize)]
+struct SymbolBarsResponse {
+    #[serde(default)]
+    symbol: String,
+    #[serde(default)]
+    result: Vec<RawBar>,
+}
+
+fn decode_batch_bars(body: &str, requested_symbol: &str) -> Result<Vec<RawBar>, WebullError> {
+    let response: BatchBarsResponse =
+        serde_json::from_str(body).map_err(|err| WebullError::Decode(err.to_string()))?;
+    let mut bars = Vec::new();
+    for group in response.result {
+        if !group.symbol.eq_ignore_ascii_case(requested_symbol) {
+            continue;
+        }
+        for mut bar in group.result {
+            // Current batch payload carries the provider symbol on the enclosing group.
+            // Preserve an explicit per-bar symbol if Webull adds one in a future payload.
+            if bar.symbol.is_empty() {
+                bar.symbol = group.symbol.clone();
+            }
+            bars.push(bar);
+        }
+    }
+    Ok(bars)
 }
 
 fn random_hex(bytes: usize) -> String {
@@ -126,13 +259,9 @@ impl WebullClient {
         let app_key = env_var("WEBULL_APP_KEY")?;
         let app_secret = env_var("WEBULL_APP_SECRET")?;
 
-        let sandbox = match std::env::var("WEBULL_ENV") {
-            Ok(value) => {
-                let lowered = value.trim().to_ascii_lowercase();
-                lowered != "prod" && lowered != "production" && lowered != "live"
-            }
-            Err(_) => true,
-        };
+        // Production credentials are the expected default for this market-data app;
+        // tests/sandbox remain opt-in via WEBULL_ENV=sandbox (or test/testing).
+        let sandbox = webull_uses_sandbox(std::env::var("WEBULL_ENV").ok().as_deref());
 
         let host = std::env::var("WEBULL_HOST")
             .ok()
@@ -163,7 +292,7 @@ impl WebullClient {
 
         let http = reqwest::Client::builder()
             .timeout(Duration::from_secs(HTTP_TIMEOUT_SECS))
-            .user_agent("paper-party/0.1")
+            .user_agent("dizer-trader/0.1")
             .build()
             .map_err(|err| WebullError::Http(err.to_string()))?;
 
@@ -205,7 +334,7 @@ impl WebullClient {
             .header("x-app-key", &self.credentials.app_key)
             .header("x-timestamp", &timestamp)
             .header("x-signature", &signature)
-            .header("x-signature-algorithm", "HMAC-SHA1")
+            .header("x-signature-algorithm", "HMAC-SHA256")
             .header("x-signature-version", "1.0")
             .header("x-signature-nonce", &nonce)
             .header("x-version", version);
@@ -242,46 +371,183 @@ impl WebullClient {
         Ok(text)
     }
 
-    /// Intraday 1-minute bars (most recent `count`).
+    /// Intraday 1-minute bars (most recent `count`, bounded by the caller).
     pub async fn get_bars(&self, symbol: &str) -> Result<Vec<RawBar>, WebullError> {
-        let query = vec![
-            ("symbol".to_string(), symbol.to_string()),
-            ("category".to_string(), CATEGORY.to_string()),
-            ("timespan".to_string(), "M1".to_string()),
-            ("count".to_string(), "500".to_string()),
-        ];
+        self.get_bars_with_count(symbol, 500).await
+    }
+
+    /// One single-page intraday request with an explicit scheduling context.
+    pub async fn get_bars_with_window_ctx(
+        &self,
+        symbol: &str,
+        count: usize,
+        start_ms: Option<i64>,
+        end_ms: Option<i64>,
+        ctx: &BarsRequestContext,
+    ) -> Result<Vec<RawBar>, WebullError> {
+        self.get_bars_with_window(symbol, count, start_ms, end_ms, ctx)
+            .await
+    }
+
+    /// Current batch-bars API maximum documented by Webull's maintained SDK.
+    pub const WEBULL_BARS_MAX_COUNT: usize = 1_200;
+    /// Manager retention ceiling; deeper history is assembled from genuine 1,200-bar
+    /// provider pages using decreasing `end_time` cursors.
+    pub const WEBULL_HISTORY_MAX_COUNT: usize = 10_000;
+
+    pub async fn get_bars_with_count(&self, symbol: &str, count: usize) -> Result<Vec<RawBar>, WebullError> {
+        self.get_bars_with_window(symbol, count, None, None, &BarsRequestContext::fast())
+            .await
+    }
+
+    pub async fn get_bars_with_window(
+        &self,
+        symbol: &str,
+        count: usize,
+        start_ms: Option<i64>,
+        end_ms: Option<i64>,
+        ctx: &BarsRequestContext,
+    ) -> Result<Vec<RawBar>, WebullError> {
         let body = self
-            .signed_request(
-                reqwest::Method::GET,
-                "/openapi/market-data/stock/bars",
-                &query,
-                None,
-                "v2",
-            )
+            .request_bars(symbol, "M1", count, start_ms, end_ms, ctx)
             .await?;
-        serde_json::from_str(&body).map_err(|err| WebullError::Decode(err.to_string()))
+        decode_batch_bars(&body, symbol)
+    }
+
+    pub async fn get_bars_paged(
+        &self,
+        symbol: &str,
+        total_limit: usize,
+        start_ms: Option<i64>,
+        end_ms: Option<i64>,
+        ctx: &BarsRequestContext,
+    ) -> Result<Vec<RawBar>, WebullError> {
+        let target = total_limit.clamp(1, Self::WEBULL_HISTORY_MAX_COUNT);
+        let mut by_timestamp = std::collections::BTreeMap::<i64, RawBar>::new();
+        let mut cursor_end = end_ms;
+
+        while by_timestamp.len() < target {
+            // Checked at the TOP of every page iteration. A ten-page walk that the caller
+            // has already abandoned stops here instead of continuing to claim rate-limit
+            // slots that the CURRENT chart paint needs.
+            if ctx.is_cancelled() {
+                return Err(WebullError::Cancelled);
+            }
+            let request_count = (target - by_timestamp.len()).min(Self::WEBULL_BARS_MAX_COUNT);
+            let page = self
+                .get_bars_with_window(symbol, request_count, start_ms, cursor_end, ctx)
+                .await?;
+            if page.is_empty() {
+                break;
+            }
+
+            let page_len = page.len();
+            let mut oldest_ms: Option<i64> = None;
+            for bar in page {
+                let Some(timestamp) = super::models::parse_webull_time_ms(&bar.time) else {
+                    continue;
+                };
+                if start_ms.is_some_and(|start| timestamp < start)
+                    || end_ms.is_some_and(|end| timestamp > end)
+                {
+                    continue;
+                }
+                oldest_ms = Some(oldest_ms.map_or(timestamp, |oldest| oldest.min(timestamp)));
+                by_timestamp.insert(timestamp, bar);
+            }
+
+            let Some(oldest) = oldest_ms else {
+                break;
+            };
+            if start_ms.is_some_and(|start| oldest <= start) || page_len < request_count {
+                break;
+            }
+            let next_end = oldest.saturating_sub(1);
+            if cursor_end.is_some_and(|current| next_end >= current) {
+                break;
+            }
+            cursor_end = Some(next_end);
+        }
+
+        let mut bars = by_timestamp.into_values().collect::<Vec<_>>();
+        if bars.len() > target {
+            bars = bars.split_off(bars.len() - target);
+        }
+        Ok(bars)
     }
 
     /// Daily bars (timespan D) for real long-term DAILY-chart context. Best-effort:
     /// callers treat an error as an empty series — never fabricated. (The API rejected
     /// `D1` with UNSUPPORTED_TIMESPAN; the supported key is `D`.)
     pub async fn get_daily_bars(&self, symbol: &str) -> Result<Vec<RawBar>, WebullError> {
-        let query = vec![
-            ("symbol".to_string(), symbol.to_string()),
-            ("category".to_string(), CATEGORY.to_string()),
-            ("timespan".to_string(), "D".to_string()),
-            ("count".to_string(), "400".to_string()),
-        ];
-        let body = self
-            .signed_request(
-                reqwest::Method::GET,
-                "/openapi/market-data/stock/bars",
-                &query,
-                None,
-                "v2",
-            )
-            .await?;
-        serde_json::from_str(&body).map_err(|err| WebullError::Decode(err.to_string()))
+        self.get_daily_bars_ctx(symbol, &BarsRequestContext::deep(None)).await
+    }
+
+    /// Daily bars with an explicit scheduling context. DAILY history is a completed-day
+    /// series used for long-term context, so it is classified as background enrichment: it
+    /// must never delay a chart paint.
+    pub async fn get_daily_bars_ctx(
+        &self,
+        symbol: &str,
+        ctx: &BarsRequestContext,
+    ) -> Result<Vec<RawBar>, WebullError> {
+        let body = self.request_bars(symbol, "D", 400, None, None, ctx).await?;
+        decode_batch_bars(&body, symbol)
+    }
+
+    async fn request_bars(
+        &self,
+        symbol: &str,
+        timespan: &str,
+        count: usize,
+        start_ms: Option<i64>,
+        end_ms: Option<i64>,
+        ctx: &BarsRequestContext,
+    ) -> Result<String, WebullError> {
+        let request_body = historical_bars_body(symbol, timespan, count, start_ms, end_ms);
+        // A bounded retry handles an external process hitting the same app-key limit at the
+        // same instant. Retries never alter data, and every retry RE-ENTERS THE SCHEDULER,
+        // so a retry can never slip past the rate limit either.
+        for attempt in 0..3 {
+            // Cancellation is re-checked here as well as inside the scheduler: if the caller
+            // gave up while this request was queued, no HTTP request is sent at all and no
+            // rate-limit slot is consumed.
+            if ctx.is_cancelled() {
+                return Err(WebullError::Cancelled);
+            }
+            match bars_scheduler::scheduler()
+                .admit(bars_request_spacing(self.feed == "sandbox"), ctx.class, ctx.cancel.clone())
+                .await
+            {
+                Ok(permit) => {
+                    let _ = permit;
+                }
+                Err(bars_scheduler::BarsGateError::Cancelled) => {
+                    return Err(WebullError::Cancelled)
+                }
+            }
+            if ctx.is_cancelled() {
+                return Err(WebullError::Cancelled);
+            }
+            let result = self
+                .signed_request(
+                    reqwest::Method::POST,
+                    "/market-data/stocks/bars/list",
+                    &[],
+                    Some(request_body.clone()),
+                    "v3",
+                )
+                .await;
+            match result {
+                Err(WebullError::Http(message))
+                    if attempt < 2
+                        && (message.contains("HTTP 429")
+                            || message.contains("request failed")
+                            || message.contains("response read failed")) => {}
+                other => return other,
+            }
+        }
+        unreachable!("bounded bars request loop always returns")
     }
 
     /// Level 1 day-context snapshot for one symbol.
@@ -289,16 +555,16 @@ impl WebullClient {
         let query = vec![
             ("symbols".to_string(), symbol.to_string()),
             ("category".to_string(), CATEGORY.to_string()),
-            ("extend_hour_required".to_string(), "false".to_string()),
+            ("extend_hour_required".to_string(), "true".to_string()),
             ("overnight_required".to_string(), "false".to_string()),
         ];
         let body = self
             .signed_request(
                 reqwest::Method::GET,
-                "/openapi/market-data/stock/snapshot",
+                "/market-data/stocks/snapshots/list",
                 &query,
                 None,
-                "v2",
+                "v3",
             )
             .await?;
         let parsed: Vec<RawSnapshot> =
@@ -326,7 +592,7 @@ impl WebullClient {
         let body = Self::streaming_body(session_id, symbols, false);
         self.signed_request(
             reqwest::Method::POST,
-            "/openapi/market-data/streaming/subscribe",
+            "/market-data/streaming/subscribe",
             &[],
             Some(body),
             "v3",
@@ -343,7 +609,7 @@ impl WebullClient {
         let body = Self::streaming_body(session_id, symbols, false);
         self.signed_request(
             reqwest::Method::POST,
-            "/openapi/market-data/streaming/unsubscribe",
+            "/market-data/streaming/unsubscribe",
             &[],
             Some(body),
             "v3",
@@ -779,6 +1045,34 @@ pub async fn run_stream(app: AppHandle, core: Arc<StreamShared>, client: WebullC
 mod tests {
     use super::*;
 
+    #[test]
+    fn production_is_default_and_sandbox_is_explicit() {
+        assert!(!webull_uses_sandbox(None));
+        assert!(!webull_uses_sandbox(Some("production")));
+        assert!(!webull_uses_sandbox(Some("live")));
+        assert!(webull_uses_sandbox(Some("sandbox")));
+        assert!(webull_uses_sandbox(Some("TEST")));
+    }
+
+    #[test]
+    fn historical_minute_request_explicitly_includes_extended_sessions_without_overnight() {
+        let body: serde_json::Value =
+            serde_json::from_str(&historical_bars_body("SPY", "M1", 1_650, None, None)).unwrap();
+        assert_eq!(body["timespan"], "M1");
+        assert_eq!(body["count"], "1200");
+        assert_eq!(body["trading_sessions"], "PRE,RTH,ATH");
+        assert!(body.get("overnight_required").is_none());
+    }
+
+    #[test]
+    fn current_batch_bar_envelope_preserves_provider_symbol() {
+        let body = r#"{"result":[{"symbol":"SPY","result":[{"time":"2026-09-28T19:41:00.000+0000","open":"765.18","close":"765.34","high":"765.42","low":"765.165","volume":"201647","trading_session":"RTH"}]}]}"#;
+        let bars = decode_batch_bars(body, "SPY").expect("current response must decode");
+        assert_eq!(bars.len(), 1);
+        assert_eq!(bars[0].symbol, "SPY");
+        assert_eq!(bars[0].close, "765.34");
+    }
+
     /// Quote topic apply sets bid/ask and their sizes from the best levels.
     #[test]
     fn quote_apply_merges_bid_and_ask() {
@@ -828,5 +1122,3 @@ mod tests {
         assert_eq!(quote.last, 0.0);
     }
 }
-
-

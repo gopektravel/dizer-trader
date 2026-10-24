@@ -159,14 +159,16 @@ pub async fn alpaca_unsubscribe(
     Ok(state.core.snapshot())
 }
 
-/// Historical bootstrap: fetches the most recent 1-minute bars (IEX) and deterministically
-/// aggregates the 5-minute series from the SAME 1-minute data. On the free plan the
-/// historical REST window is capped at the latest ~15 minutes; streaming fills the chart
-/// forward from there.
+/// Historical bootstrap: fetches the requested 1-minute range (or the legacy recent window)
+/// and deterministically aggregates the 5-minute series from the SAME real 1-minute data.
+/// The frontend evaluates actual coverage; this command never fills missing provider bars.
 #[tauri::command]
 pub async fn alpaca_get_bars(
     state: State<'_, AlpacaState>,
     symbol: String,
+    start_iso: Option<String>,
+    end_iso: Option<String>,
+    limit: Option<u32>,
 ) -> Result<BarBootstrap, String> {
     let _ = &state;
     let client = AlpacaClient::from_env().map_err(|err| err.message())?;
@@ -179,11 +181,13 @@ pub async fn alpaca_get_bars(
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as i64)
         .unwrap_or(0);
-    let start_iso = utc_rfc3339(now_ms - 48 * 3600 * 1000);
-    let end_iso = utc_rfc3339(now_ms);
+    let default_start = utc_rfc3339(now_ms - 48 * 3600 * 1000);
+    let start_iso = start_iso.unwrap_or(default_start);
+    let end_iso = end_iso.unwrap_or_else(|| utc_rfc3339(now_ms));
+    let one_minute_limit = limit.unwrap_or(1_000).clamp(1, 10_000);
 
     let rest_bars = client
-        .get_bars(&sym, "1Min", &start_iso, &end_iso, 1000)
+        .get_bars(&sym, "1Min", &start_iso, &end_iso, one_minute_limit)
         .await
         .map_err(|err| err.message())?;
 

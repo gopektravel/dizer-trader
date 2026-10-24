@@ -46,6 +46,12 @@ import {
 import { invoke } from '@tauri-apps/api/core';
 import { listen, UnlistenFn } from '@tauri-apps/api/event';
 import { rtLog } from '../rtLog';
+import { normalizeFeed } from '../feedEligibility';
+import type { MarketDataFeed } from '../../types/marketData';
+import { formatExtendedHistorySummary } from '../historicalBars';
+import { BoundedReconnect } from '../reconnect';
+import { countDataRateBoundary } from '../dataRateProbe';
+import { createTradeIdDeduper } from '../tradeDedup';
 
 interface AlpacaQuoteState {
   lastQuote: AlpacaQuote | null;
@@ -92,6 +98,22 @@ export class AlpacaMarketDataProvider implements MarketDataProvider {
   /** Last logged subscribed-symbol signature (dedupes the CONNECTED state log). */
   private lastLoggedSubscribed = '';
 
+  /**
+   * Provider-native trade-id de-duplication. Alpaca's `trade_id` is a stable per-feed id, so a
+   * replayed batch after a reconnect is dropped rather than double-counted. Only a repeated
+   * ID is dropped — never "same price/size/timestamp".
+   */
+  private readonly tradeDedup = createTradeIdDeduper();
+
+  /**
+   * M7 self-healing: bounded backoff reconnect loop (active only inside the Tauri
+   * runtime). Re-invokes `alpaca_connect` (idempotent — the backend replaces its
+   * websocket transport, never spawning duplicates) and re-asserts desired subs.
+   */
+  private reconnectRegime: BoundedReconnect | null = null;
+  /** DESIRED Level 1 subscriptions — what we asked for, re-asserted after reconnect. */
+  private readonly desiredQuoteSymbols = new Set<string>();
+
   public async connect(): Promise<void> {
     if (!isTauriRuntime()) {
       this.setStatus({
@@ -102,11 +124,42 @@ export class AlpacaMarketDataProvider implements MarketDataProvider {
       });
       return;
     }
+    const healthy = await this.performConnectAttempt();
+    if (!healthy) {
+      // Automatic bounded-backoff recovery (M7): keeps re-attempting until the backend
+      // is genuinely connected; resets as soon as a later attempt lands healthy.
+      this.ensureReconnectRegime().schedule();
+    }
+  }
 
+  /** M7 manual [RETRY] bypassing any armed backoff (single-flight). */
+  public async recoverConnection(): Promise<void> {
+    if (!isTauriRuntime()) return;
+    await this.ensureReconnectRegime().runNow();
+  }
+
+  /** True while reconnecting or waiting out an automatic bounded-backoff retry. */
+  public isRecovering(): boolean {
+    return this.reconnectRegime?.active ?? false;
+  }
+
+  private ensureReconnectRegime(): BoundedReconnect {
+    if (!this.reconnectRegime) {
+      this.reconnectRegime = new BoundedReconnect(() => this.autoReconnectAttempt());
+    }
+    return this.reconnectRegime;
+  }
+
+  /**
+   * ONE transport attempt: bind events, invoke `alpaca_connect` (idempotent — the
+   * backend replaces its transport, never spawning duplicates), apply the snapshot,
+   * then settle via `alpaca_state` (guards the dev StrictMode remount race). Returns
+   * true only when the feed is genuinely connected afterwards.
+   */
+  private async performConnectAttempt(): Promise<boolean> {
     if (!this.listening) {
       await this.bindBackendEvents();
     }
-
     const snapshot = await invoke<AlpacaStreamSnapshot>('alpaca_connect').catch((err) => {
       this.setStatus({
         connected: false,
@@ -118,18 +171,41 @@ export class AlpacaMarketDataProvider implements MarketDataProvider {
     if (snapshot) {
       this.applyStreamSnapshot(snapshot);
     }
-
     // The backend keeps emitting `alpaca:state`, but a transmit/registration race (most
     // often the dev-mode StrictMode remount) can drop the CONNECTED event. Pull the
     // authoritative state once shortly after connecting so the UI converges regardless.
-    await new Promise((resolve) => window.setTimeout(resolve, 400));
+    await new Promise((resolve) => setTimeout(resolve, 400));
     const settled = await invoke<AlpacaStreamSnapshot>('alpaca_state').catch(() => null);
     if (settled) {
       this.applyStreamSnapshot(settled);
     }
+    return this.status.connected;
+  }
+
+  /** Auto-retry attempt: reconnect and re-assert every DESIRED subscription. */
+  private async autoReconnectAttempt(): Promise<boolean> {
+    const healthy = await this.performConnectAttempt();
+    if (healthy) {
+      this.reassertDesiredSubscriptions();
+      this.reconnectRegime?.reset();
+    }
+    return healthy;
+  }
+
+  /** Re-issue every desired quote subscription after a transport heals. Idempotent. */
+  private reassertDesiredSubscriptions(): void {
+    for (const sym of this.desiredQuoteSymbols) {
+      void invoke<AlpacaStreamSnapshot>('alpaca_subscribe', { symbol: sym })
+        .then((snapshot) => this.applyStreamSnapshot(snapshot))
+        .catch((err) => this.setStatus({ errorMessage: this.errorMessage(err) }));
+    }
+    if (this.desiredQuoteSymbols.size > 0) {
+      rtLog('boundary-live.alpaca_resub', `restored ${this.desiredQuoteSymbols.size} quotes`);
+    }
   }
 
   public async disconnect(): Promise<void> {
+    this.reconnectRegime?.cancel();
     if (!isTauriRuntime()) {
       this.setStatus({ connected: false, dataQuality: 'DISCONNECTED', symbolsSubscribed: [] });
       return;
@@ -169,6 +245,17 @@ export class AlpacaMarketDataProvider implements MarketDataProvider {
     };
   }
 
+  /**
+   * Feed class actually serving this connection, read from the backend's own stream
+   * snapshot ('iex' on the free plan, 'sip' on a consolidated feed). Reported BEFORE
+   * connect it falls back to the configured default so routing never assumes a feed the
+   * gateway is not actually serving. Eligibility is decided from this value, never from
+   * the provider's name, so a validated SIP feed is automatically unrestricted.
+   */
+  public getFeed(): MarketDataFeed {
+    return normalizeFeed(this.streamSnapshot?.feed);
+  }
+
   public getWarningMessage(): string | undefined {
     return this.streamSnapshot?.warningMessage ?? undefined;
   }
@@ -181,6 +268,7 @@ export class AlpacaMarketDataProvider implements MarketDataProvider {
   public subscribeQuotes(symbol: string): void {
     const sym = symbol.trim().toUpperCase();
     if (!sym) return;
+    this.desiredQuoteSymbols.add(sym);
     if (!this.quoteStates.has(sym)) {
       this.quoteStates.set(sym, { ...EMPTY_QUOTE_STATE });
     }
@@ -192,6 +280,7 @@ export class AlpacaMarketDataProvider implements MarketDataProvider {
   public unsubscribeQuotes(symbol: string): void {
     const sym = symbol.trim().toUpperCase();
     if (!sym) return;
+    this.desiredQuoteSymbols.delete(sym);
     this.quoteStates.delete(sym);
     void invoke<AlpacaStreamSnapshot>('alpaca_unsubscribe', { symbol: sym })
       .then((snapshot) => this.applyStreamSnapshot(snapshot))
@@ -224,21 +313,23 @@ export class AlpacaMarketDataProvider implements MarketDataProvider {
     // no-op (see subscribeDepth)
   }
 
-  /**
-   * Historical bootstrap. Free-plan REST bars are capped at the latest ~15 minutes by
-   * Alpaca; the chart fills forward from live streamed 1m bars and the derived 5m.
-   */
+  /** Historical bootstrap; explicit ranges/limits are passed through for coverage-aware 1m requests. */
   public async getHistoricalBars(
     symbol: string,
     timeframe: Timeframe,
     limit?: number,
-    _startIso?: string,
-    _endIso?: string
+    startIso?: string,
+    endIso?: string
   ): Promise<CandleBar[]> {
     const sym = symbol.trim().toUpperCase();
     if (!sym || !isTauriRuntime()) return [];
 
-    const bootstrap = await invoke<AlpacaBarBootstrap>('alpaca_get_bars', { symbol: sym })
+    const bootstrap = await invoke<AlpacaBarBootstrap>('alpaca_get_bars', {
+      symbol: sym,
+      ...(startIso ? { startIso } : {}),
+      ...(endIso ? { endIso } : {}),
+      ...(limit !== undefined ? { limit } : {}),
+    })
       .then((b) => {
         rtLog(
           'boundary-4.alpaca_request_ok',
@@ -251,16 +342,19 @@ export class AlpacaMarketDataProvider implements MarketDataProvider {
         rtLog('boundary-4.alpaca_request_err', `${sym} ERR ${msg}`);
         console.warn(`[Alpaca Market Data] historical bars failed for ${sym}:`, msg);
         this.setStatus({ errorMessage: msg });
-        return null;
+        throw new Error(msg);
       });
-    if (!bootstrap) return [];
 
-    const oneMinute = bootstrap.oneMinuteBars.map(barToCandle);
-    const fiveMinute = bootstrap.fiveMinuteBars.map(barToCandle);
-    const daily = bootstrap.dailyBars.map(barToCandle);
+    // Feed stamp comes from the connected stream snapshot when the backend does not report a
+    // per-bar feed, so every row carries its real feed class rather than an assumption.
+    const feedHint = this.streamSnapshot?.feed;
+    const toCandle = (bar: AlpacaBar): CandleBar => barToCandle(bar, feedHint);
+    const oneMinute = bootstrap.oneMinuteBars.map(toCandle);
+    const fiveMinute = bootstrap.fiveMinuteBars.map(toCandle);
+    const daily = bootstrap.dailyBars.map(toCandle);
     rtLog(
       'boundary-6.alpaca_normalized',
-      `${sym} 1m=${oneMinute.length} 5m=${fiveMinute.length} D=${daily.length}`
+      `${sym} ${formatExtendedHistorySummary(oneMinute)} 5m=${fiveMinute.length} D=${daily.length}`
     );
     this.barsBySymbol.set(sym, { '1m': oneMinute, '5m': fiveMinute, D: daily });
     // Honest timeframes: the free IEX bootstrap offers 1m/5m/D. Never pretend the
@@ -289,8 +383,8 @@ export class AlpacaMarketDataProvider implements MarketDataProvider {
     const snapshot = cached ?? (await this.getSnapshot(sym));
     if (!snapshot) return null;
     return {
-      dailyBar: snapshot.dailyBar ? barToCandle(snapshot.dailyBar) : null,
-      prevDailyBar: snapshot.prevDailyBar ? barToCandle(snapshot.prevDailyBar) : null,
+      dailyBar: snapshot.dailyBar ? barToCandle(snapshot.dailyBar, this.streamSnapshot?.feed) : null,
+      prevDailyBar: snapshot.prevDailyBar ? barToCandle(snapshot.prevDailyBar, this.streamSnapshot?.feed) : null,
     };
   }
 
@@ -315,7 +409,7 @@ export class AlpacaMarketDataProvider implements MarketDataProvider {
     if (snapshot.dailyBar) {
       const series = this.barsBySymbol.get(sym) || {};
       const existing = series['D'] || [];
-      const dailyBar = barToCandle(snapshot.dailyBar);
+      const dailyBar = barToCandle(snapshot.dailyBar, this.streamSnapshot?.feed);
       if (!existing.some((b) => b.timestamp === dailyBar.timestamp)) {
         series['D'] = [...existing, dailyBar]
           .sort((a, b) => a.timestamp - b.timestamp)
@@ -410,9 +504,19 @@ export class AlpacaMarketDataProvider implements MarketDataProvider {
       errorMessage,
       sessionPhase: snapshot.sessionPhase,
     });
+    // M7 self-healing: an ERROR/RECONNECTING backend means the transport dropped —
+    // schedule a bounded-backoff reconnect (resets the moment the stream heals).
+    // DISCONNECTED (idle/unsubscribed) and CONNECTING (backend already retrying) never
+    // schedule, so a clean teardown or an in-progress backend cannot trigger a storm.
+    if (snapshot.state === 'CONNECTED') {
+      this.reconnectRegime?.reset();
+    } else if (snapshot.state === 'ERROR' || snapshot.state === 'RECONNECTING') {
+      this.ensureReconnectRegime().schedule();
+    }
   }
 
   private onAlpacaQuote(quote: AlpacaQuote): void {
+    countDataRateBoundary('provider.quote', quote.symbol);
     const state = this.quoteStates.get(quote.symbol) || { ...EMPTY_QUOTE_STATE };
     state.lastQuote = quote;
     this.quoteStates.set(quote.symbol, state);
@@ -420,6 +524,10 @@ export class AlpacaMarketDataProvider implements MarketDataProvider {
   }
 
   private onAlpacaTrade(trade: AlpacaTrade): void {
+    // De-duplicate by the provider's own trade id BEFORE anything else, so a replayed batch
+    // after a reconnect cannot double-count the print or the forming-candle volume.
+    if (!this.tradeDedup.admit(trade.symbol, trade.tradeId)) return;
+    countDataRateBoundary('provider.trade', trade.symbol);
     const state = this.quoteStates.get(trade.symbol) || { ...EMPTY_QUOTE_STATE };
     state.lastTrade = trade;
     state.lastTradePrice = trade.price;
@@ -434,6 +542,9 @@ export class AlpacaMarketDataProvider implements MarketDataProvider {
       exchange: trade.exchange,
       condition: trade.conditions.length > 0 ? trade.conditions.join(',') : undefined,
       timestamp: trade.timestampMs,
+      // Feed identity on every print: an IEX print must never be readable as a
+      // full-market execution signal.
+      feed: normalizeFeed(trade.feed ?? this.streamSnapshot?.feed),
     };
     this.tradeListeners.forEach((listener) => listener(print));
   }
@@ -441,20 +552,25 @@ export class AlpacaMarketDataProvider implements MarketDataProvider {
   private onAlpacaBar(bar: AlpacaBar): void {
     const sym = bar.symbol;
     if (!sym) return;
-    const timeframe = bar.timeframe === 'D' ? 'D' : bar.timeframe === '5m' ? '5m' : '1m';
+    countDataRateBoundary('provider.official1m', sym);
+    // Stamp source here. The websocket payload is shape-compatible with CandleBar but
+    // does not carry `source`; casting it through left live bars as source=unknown and
+    // let them disagree with the Alpaca historical series.
+    const candle = barToCandle(bar, this.streamSnapshot?.feed);
+    const timeframe = candle.timeframe;
     const series = this.barsBySymbol.get(sym) || {};
     const list = [...(series[timeframe] || [])];
 
-    const existingIndex = list.findIndex((b) => b.timestamp === bar.timestamp);
+    const existingIndex = list.findIndex((b) => b.timestamp === candle.timestamp);
     if (existingIndex >= 0) {
-      list[existingIndex] = bar as CandleBar;
+      list[existingIndex] = candle;
     } else {
-      list.push(bar as CandleBar);
+      list.push(candle);
       list.sort((a, b) => a.timestamp - b.timestamp);
     }
     series[timeframe] = list.slice(-390);
     this.barsBySymbol.set(sym, series);
-    this.barListeners.forEach((listener) => listener(bar as CandleBar));
+    this.barListeners.forEach((listener) => listener(candle));
   }
 
   private emitComposedQuote(
@@ -491,6 +607,9 @@ export class AlpacaMarketDataProvider implements MarketDataProvider {
       changePercent,
       timestamp: quote.timestampMs,
       source: 'Alpaca',
+      // Feed identity on the quote: keeps a single-exchange last price from ever being
+      // read as the market's last price.
+      feed: normalizeFeed(quote.feed ?? this.streamSnapshot?.feed),
     };
     this.quoteListeners.forEach((listener) => listener(composed));
   }
@@ -516,7 +635,7 @@ export class AlpacaMarketDataProvider implements MarketDataProvider {
   }
 }
 
-function barToCandle(bar: AlpacaBar): CandleBar {
+function barToCandle(bar: AlpacaBar, feedHint?: string): CandleBar {
   return {
     symbol: bar.symbol,
     timeframe: bar.timeframe,
@@ -529,5 +648,10 @@ function barToCandle(bar: AlpacaBar): CandleBar {
     vwap: bar.vwap ?? undefined,
     tradeCount: bar.tradeCount ?? undefined,
     source: 'Alpaca',
+    // Feed identity travels with every row. On the free plan this is IEX (a
+    // single-exchange feed); a separately validated SIP feed normalizes to CONSOLIDATED
+    // and is therefore NOT subject to the single-exchange routing restriction.
+    // The backend's own per-bar `feed` wins when present, else the connected stream's feed.
+    feed: normalizeFeed(bar.feed ?? feedHint),
   };
 }

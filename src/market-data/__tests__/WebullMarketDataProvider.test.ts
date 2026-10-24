@@ -29,6 +29,7 @@ const provider = () =>
     onQuote(cb: QuoteCallback): () => void;
     onWebullTrade(payload: TradePayload): void;
     onWebullQuote(payload: WebullQuote): void;
+    getStatus(): { dataQuality: string };
     getDaySnapshot(symbol: string): Promise<unknown>;
     subscribeDepth(symbol: string): void;
     unsubscribeDepth(symbol: string): void;
@@ -59,6 +60,32 @@ describe('Webull capability honesty', () => {
 });
 
 describe('Webull trade normalization (Time & Sales)', () => {
+  it('labels freshness from genuine provider timestamps instead of assuming realtime', () => {
+    const p = provider();
+    p.onWebullTrade({
+      symbol: 'SPY',
+      tradeId: 1,
+      price: 670,
+      size: 10,
+      exchange: 'WEBULL',
+      timestampMs: Date.now(),
+    });
+    expect(p.getStatus().dataQuality).toBe('REALTIME');
+
+    p.onWebullQuote({
+      symbol: 'SPY',
+      bid: 669.99,
+      ask: 670.01,
+      bidSize: 20,
+      askSize: 30,
+      last: 670,
+      lastSize: 10,
+      exchange: 'WEBULL',
+      timestampMs: Date.now() - 61_000,
+    });
+    expect(p.getStatus().dataQuality).toBe('DELAYED');
+  });
+
   it('normalizes a backend tick push into a MarketDataTrade preserving genuine metadata', () => {
     const p = provider();
     let seen: MarketDataTrade | null = null;
@@ -84,6 +111,17 @@ describe('Webull trade normalization (Time & Sales)', () => {
       condition: 'BUY',
       timestamp: 1_234_500,
     });
+  });
+
+  it('drops a REPLAYED trade id but keeps distinct ids', () => {
+    const p = provider();
+    const seen: MarketDataTrade[] = [];
+    p.onTrade((t) => seen.push(t));
+    const base = { symbol: 'NVDA', price: 224.99, size: 200, exchange: 'WEBULL', condition: 'BUY', timestampMs: 1_234_500 };
+    p.onWebullTrade({ ...base, tradeId: 7 });
+    p.onWebullTrade({ ...base, tradeId: 7 }); // replay
+    p.onWebullTrade({ ...base, tradeId: 8 }); // new
+    expect(seen).toHaveLength(2);
   });
 
   it('advances the L1 tape last price from a genuine print once the tape is seeded', async () => {

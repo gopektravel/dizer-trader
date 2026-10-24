@@ -185,6 +185,13 @@ describe('daily history + live merge (dedupe, later wins)', () => {
     expect(manager.getTradePrints('AAPL')).toHaveLength(0);
     expect(manager.getProviderHealth().effective.trades).toBe('FakeB');
     expect(b.openQuotes.has('AAPL')).toBe(true);
+
+    // A still has a process-level listener, but it no longer owns this capability.
+    // Its late callback must never contaminate B's routed T&S buffer.
+    a.emitTrade({ ...makeTrade('AAPL', 101), source: 'FakeA/tape' });
+    expect(manager.getTradePrints('AAPL')).toHaveLength(0);
+    b.emitTrade({ ...makeTrade('AAPL', 102), source: 'FakeB/tape' });
+    expect(manager.getTradePrints('AAPL').map((trade) => trade.source)).toEqual(['FakeB/tape']);
   });
 });
 

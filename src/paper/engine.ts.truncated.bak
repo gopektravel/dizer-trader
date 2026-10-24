@@ -1,0 +1,69 @@
+/**
+   * Advances the simulation to a new observed price.
+   *
+   * ORDER IS DELIBERATE: mark → EOD flatten → stale check → stops → profit targets.
+   *
+   *  - EOD flatten runs BEFORE stops so a position is not stopped out on the closing print
+   *    and then also recorded as flattened.
+   *  - Stale quote check runs AFTER EOD but BEFORE stops so stale data never triggers
+   *    stops or profit targets, but EOD flatten still runs (it's a scheduled action).
+   *  - Stops run before profit targets, so protection is evaluated first. A bar that both
+   *    spikes through a stop and rallies into +4R books the STOP — the pessimistic and
+   *    therefore honest assumption for a simulation with no tick-level fill model.
+   *
+   * Returns the events produced so a caller or a test can assert on them directly.
+   */
+  onPrice(input: { symbol: string; price: number; atMs?: number; receivedAtMs?: number }): readonly ExecutionEvent[] {
+    const atMs = input.atMs ?? this.now();
+    const receivedAtMs = input.receivedAtMs ?? atMs;
+    const produced: ExecutionEvent[] = [];
+    if (!Number.isFinite(input.price) || input.price <= 0) return produced;
+
+    const state = this.ensureSymbol(input.symbol, input.price);
+    state.lastPrice = state.currentPrice;
+    state.currentPrice = input.price;
+
+    // Track quote freshness: record when this quote was received
+    state.lastQuoteReceivedAtMs = receivedAtMs;
+
+    // §23 EOD flatten, at or after the configured regular close.
+    if (isEodFlattenDue(etMinuteOf(atMs), this.settings.timeRules) && this.openQuantity(state) > 0) {
+      produced.push(
+        ...this.flattenSymbolInternal(state, 'EOD_FLATTEN', atMs, {
+          reason: `EOD flatten at or after the ${this.settings.timeRules.eodFlattenEtMinute} ET regular close.`,
+          reasonCode: 'EOD_FLATTEN',
+        })
+      );
+      this.bump();
+      return produced;
+    }
+
+    // Check for stale quote before processing stops and profit targets
+    const quoteAgeMs = receivedAtMs - (state.lastQuoteReceivedAtMs ?? receivedAtMs);
+    const isQuoteStale = quoteAgeMs > STALE_QUOTE_MS;
+
+    if (isQuoteStale && this.openQuantity(state) > 0) {
+      // Quote is stale - log the condition and flag it
+      produced.push(
+        this.record('QUOTE_STALE', state.symbol, atMs, {
+          setup: this.latestSetup(state),
+          direction: state.direction,
+          quantity: this.openQuantity(state),
+          triggerPrice: input.price,
+          fillPrice: input.price,
+          reason: `Quote is stale (${quoteAgeMs}ms old, threshold ${STALE_QUOTE_MS}ms). Stops and profit targets suspended until fresh data resumes.`,
+          reasonCode: 'QUOTE_STALE',
+          quoteAgeMs,
+        })
+      );
+      this.bump();
+      // Do NOT process stops or profit targets on stale data
+      return produced;
+    }
+
+    produced.push(...this.processStops(state, input.price, atMs));
+    produced.push(...this.processProfitTargets(state, input.price, atMs));
+
+    if (produced.length > 0) this.bump();
+    return produced;
+  }

@@ -103,7 +103,7 @@ export class RiskEngine {
     if (this.params.allowLiveTrading) {
       return {
         passed: false,
-        blockReason: '[SAFEGUARD] Live money trading is strictly locked in Paper Party.',
+        blockReason: '[SAFEGUARD] Live money trading is strictly locked in Dizer Trader.',
         currentDayLoss: this.currentDayRealizedLoss,
         maxDayLoss: this.params.maxDayLoss,
         requestedOrderValue: orderValue,

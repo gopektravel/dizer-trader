@@ -9,6 +9,7 @@
 //   * Signed HTTPS (HMAC-SHA1) — snapshot, intraday bars, streaming subscription control.
 //   * MQTT 3.1.1 over TLS     — real-time snapshot / quote / tick pushes.
 
+pub mod bars_scheduler;
 pub mod client;
 pub mod commands;
 pub mod crypto;

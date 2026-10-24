@@ -1,18 +1,27 @@
 /**
- * Paper Party — Data Sources Control (M6)
+ * Paper Party — Data Sources Control (interface cleanup pass)
  *
- * Compact single-bar surface over the manager's provider-health snapshot:
+ * The DATA overlay's body. Normal view is deliberately QUIET and short:
  *
- *   | PROVIDER | CONNECTION | L1 | T&S | L2 | BARS |   + capability route selects
+ *   PROVIDERS
+ *     Moomoo/OpenD  ● CONNECTED  [RETRY]  ▸ ADVANCED
+ *     Webull        ● CONNECTED  [RETRY]  ▸ ADVANCED
+ *     Alpaca        ● OFFLINE    [RETRY]  ▸ ADVANCED
+ *   ROUTES
+ *     L1 [AUTO → Moomoo/OpenD ▾]  L2 [AUTO ▾]  T&S [AUTO ▾]  BARS [AUTO ▾]
  *
- * Honesty contract: a capability cell is only ever LIVE/STALE when ACTUAL data recently
- * flowed from that provider; connected-but-unproven shows NOT VERIFIED; undeclared/
- * routed-off caps show UNAVAILABLE. Manual route selects pin a capability to one provider
+ * The per-capability matrix (L1 / T&S / L2 / BARS × state × age) that used to occupy
+ * permanent horizontal space now lives under each provider's ADVANCED disclosure. That is
+ * diagnosis, not trading — it belongs one click away, not on screen during the session.
+ *
+ * Honesty contract (UNCHANGED): a capability cell is only ever LIVE/STALE when ACTUAL data
+ * recently flowed from that provider; connected-but-unproven shows NOT VERIFIED; undeclared
+ * or routed-off caps show UNAVAILABLE. Manual route selects pin a capability to one provider
  * and genuinely re-route subscriptions (unsupported choices are disabled) — never just
- * cosmetic text.
+ * cosmetic text. No provider, routing or normalization behaviour is touched by this pass.
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import type { DataSourceControls } from '../../hooks/useDataSourceStatus';
 import type {
   DataSourcesSnapshot,
@@ -40,6 +49,9 @@ const STATE_STYLE: Record<ProviderCapabilityState, CellStyle> = {
   STALE: { fg: '#f59e0b', border: 'rgba(245,158,11,0.5)', bg: 'rgba(245,158,11,0.1)' },
   'NOT VERIFIED': { fg: 'var(--color-cyan)', border: 'rgba(56,189,248,0.4)', bg: 'rgba(56,189,248,0.08)' },
   UNAVAILABLE: { fg: 'var(--color-red)', border: 'rgba(255,59,48,0.4)', bg: 'rgba(255,59,48,0.1)' },
+  // Provider is UP; this capability simply is not served in the current market session.
+  // Deliberately distinct from ERROR so a polite session decline never looks like a fault.
+  'NOT ELIGIBLE THIS SESSION': { fg: 'var(--color-cyan)', border: 'rgba(56,189,248,0.35)', bg: 'rgba(56,189,248,0.07)' },
   ERROR: { fg: 'var(--color-red)', border: 'rgba(255,59,48,0.55)', bg: 'rgba(255,59,48,0.14)' },
 };
 
@@ -48,7 +60,27 @@ const CONNECTION_STYLE: Record<ProviderConnectionState, CellStyle> = {
   CONNECTING: { fg: 'var(--color-cyan)', border: 'rgba(56,189,248,0.4)', bg: 'rgba(56,189,248,0.08)' },
   OFFLINE: { fg: 'var(--text-muted)', border: 'var(--border-mid)', bg: 'var(--bg-subpanel)' },
   ERROR: { fg: 'var(--color-red)', border: 'rgba(255,59,48,0.5)', bg: 'rgba(255,59,48,0.12)' },
+  RECONNECTING: { fg: 'var(--color-cyan)', border: 'rgba(56,189,248,0.5)', bg: 'rgba(56,189,248,0.12)' },
+  STALE: { fg: '#f59e0b', border: 'rgba(245,158,11,0.5)', bg: 'rgba(245,158,11,0.1)' },
 };
+
+/** Chip for backend-owned lifecycle states (e.g. Moomoo OpenD) next to the provider name. */
+function OpdChip({ label }: { label: string }) {
+  // Labels arrive in either form ('OPEN D OFFLINE' from the backend or the underscore
+  // enum) — normalize before comparing, display the raw text.
+  const key = label.replace(/ /g, '_');
+  const style: CellStyle =
+    key === 'STARTING_OPEN_D'
+      ? { fg: 'var(--color-cyan)', border: 'rgba(56,189,248,0.45)', bg: 'rgba(56,189,248,0.1)' }
+      : key === 'WAITING_FOR_LOGIN' || key === 'OPEN_D_RETRYING'
+        ? { fg: '#f59e0b', border: 'rgba(245,158,11,0.5)', bg: 'rgba(245,158,11,0.12)' }
+        : { fg: 'var(--color-red)', border: 'rgba(255,59,48,0.45)', bg: 'rgba(255,59,48,0.1)' };
+  return (
+    <span className="ds-opd-chip font-mono" style={style} title={label}>
+      {label}
+    </span>
+  );
+}
 
 interface DataSourcePanelProps extends DataSourceControls {
   data: DataSourcesSnapshot;
@@ -58,35 +90,92 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
   data,
   setCapOverride,
   setBarsOverride,
+  recoverAll,
+  recoverProvider,
+  recoveringAll,
+  recoveringProviders,
 }) => {
-  const barsOptions = data.providers
-    .filter((p) => declaresBars(p))
-    .map((p) => p.provider);
+  const barsOptions = barsProviderOptions(data.providers);
   const barsChoice = data.overrides['historicalBars'] ?? data.overrides['streamingBars'] ?? 'AUTO';
+  // Per-provider ADVANCED disclosure. Collapsed by default: healthy routing is the norm.
+  const [advanced, setAdvanced] = useState<Record<string, boolean>>({});
+
+  const toggleAdvanced = (provider: string) =>
+    setAdvanced((current) => ({ ...current, [provider]: !current[provider] }));
 
   return (
     <div className="data-source-bar font-mono">
-      <span className="ds-title">DATA SOURCES</span>
+      {data.networkOffline && <span className="ds-network-badge">NETWORK OFFLINE</span>}
+      <button
+        className="ds-reconnect-all"
+        onClick={() => void recoverAll()}
+        disabled={recoveringAll || recoveringProviders.length > 0}
+        title="Reconnect every data provider (Moomoo/OpenD, Alpaca, Webull), restore subscriptions and re-seed charts. Safe to press any time — single-flight, never touches execution."
+      >
+        {recoveringAll ? 'RECONNECTING…' : 'RECONNECT ALL DATA'}
+      </button>
 
+      <div className="ds-section-label">PROVIDERS</div>
       <div className="ds-provider-rows">
-        {data.providers.map((provider) => (
-          <div className="ds-provider-row" key={provider.provider}>
-            <span className="ds-provider-name" title={provider.errorMessage}>
-              {provider.provider}
-            </span>
-            <span className="ds-conn" style={CONNECTION_STYLE[provider.connection]}>
-              {provider.connection}
-            </span>
-            <CapCell cap="quotes" provider={provider} />
-            <CapCell cap="trades" provider={provider} />
-            <CapCell cap="depth" provider={provider} />
-            <BarsCell provider={provider} />
-          </div>
-        ))}
+        {data.providers.map((provider) => {
+          const recovering = recoveringProviders.includes(provider.provider);
+          const expanded = advanced[provider.provider] === true;
+          const connStyle = CONNECTION_STYLE[provider.connection];
+          return (
+            <div className="ds-provider" key={provider.provider}>
+              <div className="ds-provider-row">
+                <span className="ds-provider-name" title={provider.errorMessage}>
+                  {provider.provider}
+                </span>
+                {provider.statusLabel && <OpdChip label={provider.statusLabel} />}
+                <span className="ds-conn" style={connStyle} title={`Connection: ${provider.connection}`}>
+                  <span
+                    className="ds-conn-dot"
+                    style={{ backgroundColor: connStyle.fg }}
+                    aria-hidden="true"
+                  />
+                  {provider.connection}
+                </span>
+                <button
+                  className="ds-retry"
+                  onClick={() => void recoverProvider(provider.provider)}
+                  disabled={recovering}
+                  title={`Retry ${provider.provider} now — bypasses any remaining automatic backoff (single-flight).`}
+                >
+                  {recovering ? '…' : '[RETRY]'}
+                </button>
+                <button
+                  className={`ds-advanced-toggle${expanded ? ' open' : ''}`}
+                  onClick={() => toggleAdvanced(provider.provider)}
+                  aria-expanded={expanded}
+                  title="Show per-capability health (L1 / T&S / L2 / BARS) for this provider."
+                >
+                  {expanded ? '▾' : '▸'} ADVANCED
+                </button>
+              </div>
+
+              {/* Errors are abnormal and surface immediately, even collapsed. */}
+              {provider.errorMessage && !expanded ? (
+                <div className="ds-provider-error" title={provider.errorMessage}>
+                  {provider.errorMessage}
+                </div>
+              ) : null}
+
+              {expanded ? (
+                <div className="ds-provider-detail">
+                  <ProviderCapabilityCells provider={provider} />
+                  {provider.errorMessage ? (
+                    <div className="ds-provider-error">{provider.errorMessage}</div>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          );
+        })}
       </div>
 
+      <div className="ds-section-label">ROUTES</div>
       <div className="ds-routing">
-        <span className="ds-routing-label">ROUTES</span>
         <RouteSelect
           label="L1"
           value={data.overrides['quotes'] ?? 'AUTO'}
@@ -119,6 +208,22 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
     </div>
   );
 };
+
+/**
+ * The per-capability health cells for ONE provider: L1 · T&S · L2 · BARS.
+ *
+ * Exported so the honesty contract (LIVE only from real recent data, an honest age, never
+ * green merely because a provider is connected) stays directly unit-testable even though
+ * the overlay shows these under ADVANCED rather than permanently.
+ */
+export const ProviderCapabilityCells: React.FC<{ provider: ProviderHealth }> = ({ provider }) => (
+  <>
+    <CapCell cap="quotes" provider={provider} />
+    <CapCell cap="trades" provider={provider} />
+    <CapCell cap="depth" provider={provider} />
+    <BarsCell provider={provider} />
+  </>
+);
 
 function CapCell({ cap, provider }: { cap: MarketDataCapability; provider: ProviderHealth }) {
   const health = capabilityHealth(provider, cap);
@@ -203,11 +308,32 @@ function declaresCap(provider: ProviderHealth, capability: MarketDataCapability)
   return capabilityHealth(provider, capability).declared;
 }
 
-function declaresBars(provider: ProviderHealth): boolean {
+/**
+ * A provider is a Bars candidate when it declares EITHER historical 1m bars OR live 1m
+ * streaming (Webull declares only historical bars and is a perfectly usable history
+ * source). The BARS dropdown sorts its options display-only (AUTO tie-breaks keep the
+ * unchanged registration order), so the expected choices read in preference order.
+ */
+export function declaresBars(provider: ProviderHealth): boolean {
   return (
-    capabilityHealth(provider, 'streamingBars').declared &&
+    capabilityHealth(provider, 'streamingBars').declared ||
     capabilityHealth(provider, 'historicalBars').declared
   );
+}
+
+/** Display-only preference order for the BARS route options (Moomoo, Webull, Alpaca). */
+const BARS_DISPLAY_ORDER = ['Moomoo/OpenD', 'Webull', 'Alpaca'];
+
+export function barsProviderOptions(providers: readonly ProviderHealth[]): string[] {
+  const order = new Map(BARS_DISPLAY_ORDER.map((name, index) => [name, index]));
+  return providers
+    .filter((p) => declaresBars(p))
+    .sort((a, b) => {
+      const ai = order.get(a.provider) ?? Number.MAX_SAFE_INTEGER;
+      const bi = order.get(b.provider) ?? Number.MAX_SAFE_INTEGER;
+      return ai - bi;
+    })
+    .map((p) => p.provider);
 }
 
 function capTooltip(health: ProviderCapabilityHealth, capability: MarketDataCapability): string {

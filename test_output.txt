@@ -1,0 +1,2098 @@
+
+> paper-party@0.1.0 test
+> vitest run
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.0.1 [39m[90mC:/Users/jesse/OneDrive/Documenten/Paper Party[39m
+
+ [32m✓[39m src/indicators/__tests__/calculations.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 57[2mms[22m[39m
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mmanual override re-routes subscriptions for real[2m > [22m[2mmoves quotes to the pinned provider on setCapabilityOverride
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeA
+
+[90mstdout[2m | src/market-data/__tests__/CapabilityRouting.test.ts[2m > [22m[2mmanager routing: unsupported capability resolves to nothing[2m > [22m[2mreports trades UNAVAILABLE when the only candidate does not declare it
+[22m[39m[PaperParty QA] [boundary-1.watch] NVDA quotes -> L1Only
+[PaperParty QA] [boundary-1.watch] NVDA streamingBars -> L1Only
+[PaperParty QA] [boundary-1.watch] NVDA trades -> NONE
+[PaperParty QA] [boundary-1.watch] NVDA depth -> L1Only
+[PaperParty QA] [boundary-1.watch] NVDA historicalBars -> L1Only
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mmanual override re-routes subscriptions for real[2m > [22m[2mmoves quotes to the pinned provider on setCapabilityOverride
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mwatchSymbol[2m > [22m[2msubscribes each live capability exactly once
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeFeed
+
+[90mstdout[2m | src/market-data/__tests__/CapabilityRouting.test.ts[2m > [22m[2mmanager routing: unsupported capability resolves to nothing[2m > [22m[2mreports trades UNAVAILABLE when the only candidate does not declare it
+[22m[39m[PaperParty QA] [boundary-3.manager_received] NVDA 1m -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mmanual override re-routes subscriptions for real[2m > [22m[2mmoves quotes to the pinned provider on setCapabilityOverride
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mwatchSymbol[2m > [22m[2msubscribes each live capability exactly once
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/CapabilityRouting.test.ts[2m > [22m[2mmanager routing: unsupported capability resolves to nothing[2m > [22m[2mreports trades UNAVAILABLE when the only candidate does not declare it
+[22m[39m[PaperParty QA] [boundary-3.manager_received] NVDA D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mmanual override re-routes subscriptions for real[2m > [22m[2mmoves quotes to the pinned provider on setCapabilityOverride
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mwatchSymbol[2m > [22m[2msubscribes each live capability exactly once
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/CapabilityRouting.test.ts[2m > [22m[2mmanager routing: unsupported capability resolves to nothing[2m > [22m[2mreports trades UNAVAILABLE when the only candidate does not declare it
+[22m[39m[PaperParty QA] [boundary-7.seed] NVDA fetched(1m=0 D=0 day=no) stored(1m=0 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mmanual override re-routes subscriptions for real[2m > [22m[2mmoves quotes to the pinned provider on setCapabilityOverride
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mwatchSymbol[2m > [22m[2msubscribes each live capability exactly once
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mmanual override re-routes subscriptions for real[2m > [22m[2mmoves quotes to the pinned provider on setCapabilityOverride
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mwatchSymbol[2m > [22m[2mis idempotent — watching twice never duplicates subscriptions
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeFeed
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mmanual override re-routes subscriptions for real[2m > [22m[2mkeeps the shared quote tape open when trades still need it
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeA
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mwatchSymbol[2m > [22m[2mis idempotent — watching twice never duplicates subscriptions
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mmanual override re-routes subscriptions for real[2m > [22m[2mkeeps the shared quote tape open when trades still need it
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mwatchSymbol[2m > [22m[2mis idempotent — watching twice never duplicates subscriptions
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mmanual override re-routes subscriptions for real[2m > [22m[2mkeeps the shared quote tape open when trades still need it
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mwatchSymbol[2m > [22m[2mis idempotent — watching twice never duplicates subscriptions
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mmanual override re-routes subscriptions for real[2m > [22m[2mkeeps the shared quote tape open when trades still need it
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mwatchSymbol[2m > [22m[2mseeds 1m + day-context buffers by the time watch resolves
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeFeed
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mmanual override re-routes subscriptions for real[2m > [22m[2mkeeps the shared quote tape open when trades still need it
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mwatchSymbol[2m > [22m[2mseeds 1m + day-context buffers by the time watch resolves
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mmanual override re-routes subscriptions for real[2m > [22m[2mkeeps the shared quote tape open when trades still need it
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mwatchSymbol[2m > [22m[2mseeds 1m + day-context buffers by the time watch resolves
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mmanual override re-routes subscriptions for real[2m > [22m[2mreturns every routed-off capability to AUTO without churn
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeA
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mwatchSymbol[2m > [22m[2mseeds 1m + day-context buffers by the time watch resolves
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mmanual override re-routes subscriptions for real[2m > [22m[2mreturns every routed-off capability to AUTO without churn
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+ [32m✓[39m src/market-data/__tests__/CapabilityRouting.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 21[2mms[22m[39m
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mmanual override re-routes subscriptions for real[2m > [22m[2mreturns every routed-off capability to AUTO without churn
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mmanual override re-routes subscriptions for real[2m > [22m[2mreturns every routed-off capability to AUTO without churn
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mmanual override re-routes subscriptions for real[2m > [22m[2mreturns every routed-off capability to AUTO without churn
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mmanual override re-routes subscriptions for real[2m > [22m[2mreturns every routed-off capability to AUTO without churn
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mprovider-health honesty[2m > [22m[2mreports LIVE only from ACTUAL data, NOT VERIFIED otherwise
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeA
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mprovider-health honesty[2m > [22m[2mreports LIVE only from ACTUAL data, NOT VERIFIED otherwise
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mprovider-health honesty[2m > [22m[2mreports LIVE only from ACTUAL data, NOT VERIFIED otherwise
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mprovider-health honesty[2m > [22m[2mreports LIVE only from ACTUAL data, NOT VERIFIED otherwise
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mprovider-health honesty[2m > [22m[2mreports LIVE only from ACTUAL data, NOT VERIFIED otherwise
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mprovider-health honesty[2m > [22m[2mreports LIVE only from ACTUAL data, NOT VERIFIED otherwise
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mprovider-health honesty[2m > [22m[2mreports LIVE only from ACTUAL data, NOT VERIFIED otherwise
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=4 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mprovider-health honesty[2m > [22m[2mreports UNAVAILABLE for capabilities the provider does not declare
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeA
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mprovider-health honesty[2m > [22m[2mreports UNAVAILABLE for capabilities the provider does not declare
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mprovider-health honesty[2m > [22m[2mreports UNAVAILABLE for capabilities the provider does not declare
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mselectSymbol (M6 decoupling)[2m > [22m[2mis a pure display retarget — never deactivates other watched symbols
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeFeed
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mprovider-health honesty[2m > [22m[2mreports UNAVAILABLE for capabilities the provider does not declare
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 provider-health honesty (RECONNECTING / STALE / CONNECTED)[2m > [22m[2ma connected feed gone quiet on a LIVE session reads STALE (capability-aware)
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeFeed
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mselectSymbol (M6 decoupling)[2m > [22m[2mis a pure display retarget — never deactivates other watched symbols
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mprovider-health honesty[2m > [22m[2mreports UNAVAILABLE for capabilities the provider does not declare
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mAUTO failover + recovery (manager-driven)[2m > [22m[2mfails over a LIVE capability when the owner provider disconnects
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeA
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 provider-health honesty (RECONNECTING / STALE / CONNECTED)[2m > [22m[2ma connected feed gone quiet on a LIVE session reads STALE (capability-aware)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 1
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mselectSymbol (M6 decoupling)[2m > [22m[2mis a pure display retarget — never deactivates other watched symbols
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mprovider-health honesty[2m > [22m[2mreports UNAVAILABLE for capabilities the provider does not declare
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mAUTO failover + recovery (manager-driven)[2m > [22m[2mfails over a LIVE capability when the owner provider disconnects
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 provider-health honesty (RECONNECTING / STALE / CONNECTED)[2m > [22m[2ma connected feed gone quiet on a LIVE session reads STALE (capability-aware)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mselectSymbol (M6 decoupling)[2m > [22m[2mis a pure display retarget — never deactivates other watched symbols
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mprovider-health honesty[2m > [22m[2mreports UNAVAILABLE for capabilities the provider does not declare
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=4 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mAUTO failover + recovery (manager-driven)[2m > [22m[2mfails over a LIVE capability when the owner provider disconnects
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 provider-health honesty (RECONNECTING / STALE / CONNECTED)[2m > [22m[2ma connected feed gone quiet on a LIVE session reads STALE (capability-aware)
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=1 D=0 day=no) stored(1m=1 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mselectSymbol (M6 decoupling)[2m > [22m[2mis a pure display retarget — never deactivates other watched symbols
+[22m[39m[PaperParty QA] [boundary-1.watch] MSFT quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT historicalBars -> FakeFeed
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mprovider-health honesty[2m > [22m[2minvalidates the previous supplier on a switch (no stale LIVE)
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeA
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mAUTO failover + recovery (manager-driven)[2m > [22m[2mfails over a LIVE capability when the owner provider disconnects
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mselectSymbol (M6 decoupling)[2m > [22m[2mis a pure display retarget — never deactivates other watched symbols
+[22m[39m[PaperParty QA] [boundary-3.manager_received] MSFT 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mprovider-health honesty[2m > [22m[2minvalidates the previous supplier on a switch (no stale LIVE)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mAUTO failover + recovery (manager-driven)[2m > [22m[2mfails over a LIVE capability when the owner provider disconnects
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mselectSymbol (M6 decoupling)[2m > [22m[2mis a pure display retarget — never deactivates other watched symbols
+[22m[39m[PaperParty QA] [boundary-3.manager_received] MSFT D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mprovider-health honesty[2m > [22m[2minvalidates the previous supplier on a switch (no stale LIVE)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mAUTO failover + recovery (manager-driven)[2m > [22m[2mfails over a LIVE capability when the owner provider disconnects
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mselectSymbol (M6 decoupling)[2m > [22m[2mis a pure display retarget — never deactivates other watched symbols
+[22m[39m[PaperParty QA] [boundary-7.seed] MSFT fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mprovider-health honesty[2m > [22m[2minvalidates the previous supplier on a switch (no stale LIVE)
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mAUTO failover + recovery (manager-driven)[2m > [22m[2mrecovers to the reconnected home only after the dwell window
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeA
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2msynchronizeWatchedSymbols[2m > [22m[2mdiff-reconciles without churn on unchanged input
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT historicalBars -> FakeFeed
+[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+[PaperParty QA] [boundary-3.manager_received] MSFT 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mprovider-health honesty[2m > [22m[2minvalidates the previous supplier on a switch (no stale LIVE)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mAUTO failover + recovery (manager-driven)[2m > [22m[2mrecovers to the reconnected home only after the dwell window
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 1
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2msynchronizeWatchedSymbols[2m > [22m[2mdiff-reconciles without churn on unchanged input
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+[PaperParty QA] [boundary-3.manager_received] MSFT D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mprovider-health honesty[2m > [22m[2minvalidates the previous supplier on a switch (no stale LIVE)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mAUTO failover + recovery (manager-driven)[2m > [22m[2mrecovers to the reconnected home only after the dwell window
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2msynchronizeWatchedSymbols[2m > [22m[2mdiff-reconciles without churn on unchanged input
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+[PaperParty QA] [boundary-7.seed] MSFT fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mbars override + reseed[2m > [22m[2mre-routes the bars backfill and reseeds 1m + daily from the new supplier
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeA
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mAUTO failover + recovery (manager-driven)[2m > [22m[2mrecovers to the reconnected home only after the dwell window
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=1 D=0 day=no) stored(1m=1 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2msynchronizeWatchedSymbols[2m > [22m[2munwatches removed symbols and watches newly added ones
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT historicalBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] TSLA quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] TSLA streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] TSLA trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] TSLA depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] TSLA historicalBars -> FakeFeed
+[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+[PaperParty QA] [boundary-3.manager_received] MSFT 1m -> 2
+[PaperParty QA] [boundary-3.manager_received] TSLA 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mbars override + reseed[2m > [22m[2mre-routes the bars backfill and reseeds 1m + daily from the new supplier
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mAUTO failover + recovery (manager-driven)[2m > [22m[2mrecovers to the reconnected home only after the dwell window
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 1
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2msynchronizeWatchedSymbols[2m > [22m[2munwatches removed symbols and watches newly added ones
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+[PaperParty QA] [boundary-3.manager_received] MSFT D -> 0
+[PaperParty QA] [boundary-3.manager_received] TSLA D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mbars override + reseed[2m > [22m[2mre-routes the bars backfill and reseeds 1m + daily from the new supplier
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mAUTO failover + recovery (manager-driven)[2m > [22m[2mrecovers to the reconnected home only after the dwell window
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2msynchronizeWatchedSymbols[2m > [22m[2munwatches removed symbols and watches newly added ones
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+[PaperParty QA] [boundary-7.seed] TSLA fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mbars override + reseed[2m > [22m[2mre-routes the bars backfill and reseeds 1m + daily from the new supplier
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mAUTO failover + recovery (manager-driven)[2m > [22m[2mrecovers to the reconnected home only after the dwell window
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 1
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2munwatchSymbol[2m > [22m[2mreleases subscriptions and clears per-symbol buffers
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeFeed
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mbars override + reseed[2m > [22m[2mre-routes the bars backfill and reseeds 1m + daily from the new supplier
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mAUTO L2/depth honesty[2m > [22m[2mnever routes depth to a provider that does not declare it (registered FIRST)
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> NoDepth
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> NoDepth
+[PaperParty QA] [boundary-1.watch] AAPL trades -> NoDepth
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FullDepth
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> NoDepth
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2munwatchSymbol[2m > [22m[2mreleases subscriptions and clears per-symbol buffers
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mbars override + reseed[2m > [22m[2mre-routes the bars backfill and reseeds 1m + daily from the new supplier
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+[PaperParty QA] [boundary-3/3.historical_dispatch] AAPL 1m limit=800 -> MANUAL FakeB
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mAUTO L2/depth honesty[2m > [22m[2mnever routes depth to a provider that does not declare it (registered FIRST)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 1
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2munwatchSymbol[2m > [22m[2mreleases subscriptions and clears per-symbol buffers
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 automatic stale-session recovery (AUTO beat + hysteresis)[2m > [22m[2mAUTO recovers a stale-but-connected provider during a LIVE session, at most once per cooldown
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeFeed
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mbars override + reseed[2m > [22m[2mre-routes the bars backfill and reseeds 1m + daily from the new supplier
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mAUTO L2/depth honesty[2m > [22m[2mnever routes depth to a provider that does not declare it (registered FIRST)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2munwatchSymbol[2m > [22m[2mreleases subscriptions and clears per-symbol buffers
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 automatic stale-session recovery (AUTO beat + hysteresis)[2m > [22m[2mAUTO recovers a stale-but-connected provider during a LIVE session, at most once per cooldown
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 1
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mbars override + reseed[2m > [22m[2mre-routes the bars backfill and reseeds 1m + daily from the new supplier
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mAUTO L2/depth honesty[2m > [22m[2mnever routes depth to a provider that does not declare it (registered FIRST)
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=1 D=0 day=no) stored(1m=1 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mper-symbol normalized buffers (multi-ticker, non-React accessible)[2m > [22m[2mbuffers quotes/bars/trades/depth for EVERY watched symbol, not just the selected one
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeFeed
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 automatic stale-session recovery (AUTO beat + hysteresis)[2m > [22m[2mAUTO recovers a stale-but-connected provider during a LIVE session, at most once per cooldown
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mbars override + reseed[2m > [22m[2mre-routes the bars backfill and reseeds 1m + daily from the new supplier
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=4 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mAUTO L2/depth honesty[2m > [22m[2mnever routes depth to a provider that does not declare it (registered FIRST)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 1
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mper-symbol normalized buffers (multi-ticker, non-React accessible)[2m > [22m[2mbuffers quotes/bars/trades/depth for EVERY watched symbol, not just the selected one
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 automatic stale-session recovery (AUTO beat + hysteresis)[2m > [22m[2mAUTO recovers a stale-but-connected provider during a LIVE session, at most once per cooldown
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=1 D=0 day=no) stored(1m=1 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mbars override + reseed[2m > [22m[2mre-routes the bars backfill and reseeds 1m + daily from the new supplier
+[22m[39m[PaperParty QA] [boundary-3/3.historical_dispatch] AAPL 1m limit=800 -> MANUAL FakeB
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mAUTO L2/depth honesty[2m > [22m[2mnever routes depth to a provider that does not declare it (registered FIRST)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mper-symbol normalized buffers (multi-ticker, non-React accessible)[2m > [22m[2mbuffers quotes/bars/trades/depth for EVERY watched symbol, not just the selected one
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mbars override + reseed[2m > [22m[2mre-routes the bars backfill and reseeds 1m + daily from the new supplier
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mAUTO L2/depth honesty[2m > [22m[2mnever routes depth to a provider that does not declare it (registered FIRST)
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=1 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mper-symbol normalized buffers (multi-ticker, non-React accessible)[2m > [22m[2mbuffers quotes/bars/trades/depth for EVERY watched symbol, not just the selected one
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mdaily history + live merge (dedupe, later wins)[2m > [22m[2mmerges seeded daily history with a live daily bar without duplicates
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> WithDaily
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> WithDaily
+[PaperParty QA] [boundary-1.watch] AAPL trades -> WithDaily
+[PaperParty QA] [boundary-1.watch] AAPL depth -> WithDaily
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> WithDaily
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mmanual override honesty (no silent fallback)[2m > [22m[2ma pinned provider that goes offline STAYS pinned and reports the outage honestly
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeA
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mper-symbol normalized buffers (multi-ticker, non-React accessible)[2m > [22m[2mbuffers quotes/bars/trades/depth for EVERY watched symbol, not just the selected one
+[22m[39m[PaperParty QA] [boundary-1.watch] MSFT quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT historicalBars -> FakeFeed
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mdaily history + live merge (dedupe, later wins)[2m > [22m[2mmerges seeded daily history with a live daily bar without duplicates
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 1
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mmanual override honesty (no silent fallback)[2m > [22m[2ma pinned provider that goes offline STAYS pinned and reports the outage honestly
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mper-symbol normalized buffers (multi-ticker, non-React accessible)[2m > [22m[2mbuffers quotes/bars/trades/depth for EVERY watched symbol, not just the selected one
+[22m[39m[PaperParty QA] [boundary-3.manager_received] MSFT 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mdaily history + live merge (dedupe, later wins)[2m > [22m[2mmerges seeded daily history with a live daily bar without duplicates
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mmanual override honesty (no silent fallback)[2m > [22m[2ma pinned provider that goes offline STAYS pinned and reports the outage honestly
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mper-symbol normalized buffers (multi-ticker, non-React accessible)[2m > [22m[2mbuffers quotes/bars/trades/depth for EVERY watched symbol, not just the selected one
+[22m[39m[PaperParty QA] [boundary-3.manager_received] MSFT D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mdaily history + live merge (dedupe, later wins)[2m > [22m[2mmerges seeded daily history with a live daily bar without duplicates
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=1 D=0 day=no) stored(1m=1 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mmanual override honesty (no silent fallback)[2m > [22m[2ma pinned provider that goes offline STAYS pinned and reports the outage honestly
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mper-symbol normalized buffers (multi-ticker, non-React accessible)[2m > [22m[2mbuffers quotes/bars/trades/depth for EVERY watched symbol, not just the selected one
+[22m[39m[PaperParty QA] [boundary-7.seed] MSFT fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mdaily history + live merge (dedupe, later wins)[2m > [22m[2mdedupes an overlapping timestamp — the later bar wins
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeA
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mmanual override honesty (no silent fallback)[2m > [22m[2ma pinned provider that goes offline STAYS pinned and reports the outage honestly
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mper-symbol normalized buffers (multi-ticker, non-React accessible)[2m > [22m[2mbuffers quotes/bars/trades/depth for EVERY watched symbol, not just the selected one
+[22m[39m[PaperParty QA] [boundary-live.quote] AAPL source=unknown bid=99.99 ask=100.01
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mdaily history + live merge (dedupe, later wins)[2m > [22m[2mdedupes an overlapping timestamp — the later bar wins
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mmanual override honesty (no silent fallback)[2m > [22m[2ma pinned provider that goes offline STAYS pinned and reports the outage honestly
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mper-symbol normalized buffers (multi-ticker, non-React accessible)[2m > [22m[2monly emits UI events for the displayed symbol — no cross-contamination
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeFeed
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mdaily history + live merge (dedupe, later wins)[2m > [22m[2mdedupes an overlapping timestamp — the later bar wins
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mrequest-failure demotion (AUTO backfill falls through)[2m > [22m[2ma DAILY backfill REQUEST failure demotes the owner and reseeds from the next supplier
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> Flaky
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> Flaky
+[PaperParty QA] [boundary-1.watch] AAPL trades -> Flaky
+[PaperParty QA] [boundary-1.watch] AAPL depth -> Flaky
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> Flaky
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mper-symbol normalized buffers (multi-ticker, non-React accessible)[2m > [22m[2monly emits UI events for the displayed symbol — no cross-contamination
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mdaily history + live merge (dedupe, later wins)[2m > [22m[2mdedupes an overlapping timestamp — the later bar wins
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mrequest-failure demotion (AUTO backfill falls through)[2m > [22m[2ma DAILY backfill REQUEST failure demotes the owner and reseeds from the next supplier
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 1
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mper-symbol normalized buffers (multi-ticker, non-React accessible)[2m > [22m[2monly emits UI events for the displayed symbol — no cross-contamination
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mdaily history + live merge (dedupe, later wins)[2m > [22m[2mdedupes an overlapping timestamp — the later bar wins
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mrequest-failure demotion (AUTO backfill falls through)[2m > [22m[2ma DAILY backfill REQUEST failure demotes the owner and reseeds from the next supplier
+[22m[39m[PaperParty QA] [boundary-3.manager_error] AAPL D via Flaky ERR daily backfill exploded
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mper-symbol normalized buffers (multi-ticker, non-React accessible)[2m > [22m[2monly emits UI events for the displayed symbol — no cross-contamination
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mdaily history + live merge (dedupe, later wins)[2m > [22m[2mdedupes an overlapping timestamp — the later bar wins
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mrequest-failure demotion (AUTO backfill falls through)[2m > [22m[2ma DAILY backfill REQUEST failure demotes the owner and reseeds from the next supplier
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=1 D=0 day=no) stored(1m=1 D=0) errors=true
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mper-symbol normalized buffers (multi-ticker, non-React accessible)[2m > [22m[2monly emits UI events for the displayed symbol — no cross-contamination
+[22m[39m[PaperParty QA] [boundary-1.watch] MSFT quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT historicalBars -> FakeFeed
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mdaily history + live merge (dedupe, later wins)[2m > [22m[2mdedupes an overlapping timestamp — the later bar wins
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=4 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mrequest-failure demotion (AUTO backfill falls through)[2m > [22m[2ma DAILY backfill REQUEST failure demotes the owner and reseeds from the next supplier
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mper-symbol normalized buffers (multi-ticker, non-React accessible)[2m > [22m[2monly emits UI events for the displayed symbol — no cross-contamination
+[22m[39m[PaperParty QA] [boundary-3.manager_received] MSFT 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mdaily history + live merge (dedupe, later wins)[2m > [22m[2mpreserves source identity on normalized prints through a supplier switch
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeA
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mrequest-failure demotion (AUTO backfill falls through)[2m > [22m[2ma DAILY backfill REQUEST failure demotes the owner and reseeds from the next supplier
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mper-symbol normalized buffers (multi-ticker, non-React accessible)[2m > [22m[2monly emits UI events for the displayed symbol — no cross-contamination
+[22m[39m[PaperParty QA] [boundary-3.manager_received] MSFT D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mdaily history + live merge (dedupe, later wins)[2m > [22m[2mpreserves source identity on normalized prints through a supplier switch
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mrequest-failure demotion (AUTO backfill falls through)[2m > [22m[2ma DAILY backfill REQUEST failure demotes the owner and reseeds from the next supplier
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=3 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mper-symbol normalized buffers (multi-ticker, non-React accessible)[2m > [22m[2monly emits UI events for the displayed symbol — no cross-contamination
+[22m[39m[PaperParty QA] [boundary-7.seed] MSFT fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mdaily history + live merge (dedupe, later wins)[2m > [22m[2mpreserves source identity on normalized prints through a supplier switch
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mrequest-failure demotion (AUTO backfill falls through)[2m > [22m[2ma DAILY backfill REQUEST failure demotes the owner and reseeds from the next supplier
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mper-symbol normalized buffers (multi-ticker, non-React accessible)[2m > [22m[2monly emits UI events for the displayed symbol — no cross-contamination
+[22m[39m[PaperParty QA] [boundary-live.quote] AAPL source=unknown bid=99.99 ask=100.01
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mdaily history + live merge (dedupe, later wins)[2m > [22m[2mpreserves source identity on normalized prints through a supplier switch
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mreconnect robustness[2m > [22m[2mre-opens every routed live subscription when the provider reconnects
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeFeed
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mdaily history + live merge (dedupe, later wins)[2m > [22m[2mpreserves source identity on normalized prints through a supplier switch
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mreconnect robustness[2m > [22m[2mre-opens every routed live subscription when the provider reconnects
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mdaily history + live merge (dedupe, later wins)[2m > [22m[2mpreserves source identity on normalized prints through a supplier switch
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mreconnect robustness[2m > [22m[2mre-opens every routed live subscription when the provider reconnects
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mticker switching never corrupts monitored symbols[2m > [22m[2mselecting another watched symbol leaves subscriptions and buffers untouched
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeA
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeA
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mreconnect robustness[2m > [22m[2mre-opens every routed live subscription when the provider reconnects
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mticker switching never corrupts monitored symbols[2m > [22m[2mselecting another watched symbol leaves subscriptions and buffers untouched
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mreconnect robustness[2m > [22m[2mre-opens every routed live subscription when the provider reconnects
+[22m[39m[PaperParty QA] [boundary-1.watch] MSFT quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT historicalBars -> FakeFeed
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mticker switching never corrupts monitored symbols[2m > [22m[2mselecting another watched symbol leaves subscriptions and buffers untouched
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mreconnect robustness[2m > [22m[2mre-opens every routed live subscription when the provider reconnects
+[22m[39m[PaperParty QA] [boundary-3.manager_received] MSFT 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mticker switching never corrupts monitored symbols[2m > [22m[2mselecting another watched symbol leaves subscriptions and buffers untouched
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mreconnect robustness[2m > [22m[2mre-opens every routed live subscription when the provider reconnects
+[22m[39m[PaperParty QA] [boundary-3.manager_received] MSFT D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 automatic stale-session recovery (AUTO beat + hysteresis)[2m > [22m[2mAUTO never recovers when the session is CLOSED (weekend/holiday — data not expected)
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeFeed
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mticker switching never corrupts monitored symbols[2m > [22m[2mselecting another watched symbol leaves subscriptions and buffers untouched
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mreconnect robustness[2m > [22m[2mre-opens every routed live subscription when the provider reconnects
+[22m[39m[PaperParty QA] [boundary-7.seed] MSFT fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 automatic stale-session recovery (AUTO beat + hysteresis)[2m > [22m[2mAUTO never recovers when the session is CLOSED (weekend/holiday — data not expected)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 1
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mticker switching never corrupts monitored symbols[2m > [22m[2mselecting another watched symbol leaves subscriptions and buffers untouched
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+[PaperParty QA] [boundary-1.watch] MSFT quotes -> FakeA
+[PaperParty QA] [boundary-1.watch] MSFT streamingBars -> FakeA
+[PaperParty QA] [boundary-1.watch] MSFT trades -> FakeA
+[PaperParty QA] [boundary-1.watch] MSFT depth -> FakeA
+[PaperParty QA] [boundary-1.watch] MSFT historicalBars -> FakeB
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2msupply status honesty[2m > [22m[2mreports UNAVAILABLE for unwatched symbols and REALTIME for watched ones
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeFeed
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 automatic stale-session recovery (AUTO beat + hysteresis)[2m > [22m[2mAUTO never recovers when the session is CLOSED (weekend/holiday — data not expected)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mticker switching never corrupts monitored symbols[2m > [22m[2mselecting another watched symbol leaves subscriptions and buffers untouched
+[22m[39m[PaperParty QA] [boundary-3.manager_received] MSFT 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2msupply status honesty[2m > [22m[2mreports UNAVAILABLE for unwatched symbols and REALTIME for watched ones
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 automatic stale-session recovery (AUTO beat + hysteresis)[2m > [22m[2mAUTO never recovers when the session is CLOSED (weekend/holiday — data not expected)
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=1 D=0 day=no) stored(1m=1 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mticker switching never corrupts monitored symbols[2m > [22m[2mselecting another watched symbol leaves subscriptions and buffers untouched
+[22m[39m[PaperParty QA] [boundary-3.manager_received] MSFT D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2msupply status honesty[2m > [22m[2mreports UNAVAILABLE for unwatched symbols and REALTIME for watched ones
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mticker switching never corrupts monitored symbols[2m > [22m[2mselecting another watched symbol leaves subscriptions and buffers untouched
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=4 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2msupply status honesty[2m > [22m[2mreports UNAVAILABLE for unwatched symbols and REALTIME for watched ones
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mticker switching never corrupts monitored symbols[2m > [22m[2mselecting another watched symbol leaves subscriptions and buffers untouched
+[22m[39m[PaperParty QA] [boundary-7.seed] MSFT fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2msupply status honesty[2m > [22m[2mtracks the selected symbol for the no-argument supply read
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeFeed
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataRouting.test.ts[2m > [22m[2mticker switching never corrupts monitored symbols[2m > [22m[2mselecting another watched symbol leaves subscriptions and buffers untouched
+[22m[39m[PaperParty QA] [boundary-live.quote] AAPL source=unknown bid=99.99 ask=100.01
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2msupply status honesty[2m > [22m[2mtracks the selected symbol for the no-argument supply read
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 manual per-provider [RETRY][2m > [22m[2mis single-flight: concurrent recovery calls coalesce onto ONE attempt
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeFeed
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2msupply status honesty[2m > [22m[2mtracks the selected symbol for the no-argument supply read
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 manual per-provider [RETRY][2m > [22m[2mis single-flight: concurrent recovery calls coalesce onto ONE attempt
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2msupply status honesty[2m > [22m[2mtracks the selected symbol for the no-argument supply read
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 manual per-provider [RETRY][2m > [22m[2mis single-flight: concurrent recovery calls coalesce onto ONE attempt
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2msupply status honesty[2m > [22m[2msurfaces a LIVE depth subscription REQUEST failure honestly as L2 ERROR
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeFeed
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 manual per-provider [RETRY][2m > [22m[2mis single-flight: concurrent recovery calls coalesce onto ONE attempt
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=0 D=0 day=no) stored(1m=0 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2msupply status honesty[2m > [22m[2msurfaces a LIVE depth subscription REQUEST failure honestly as L2 ERROR
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 1
+
+[90mstdout[2m | src/market-data/__tests__/DailyCurrentDayCandle.test.ts[2m > [22m[2mmanager wiring — display-only, strategy truth intact[2m > [22m[2mserves the derived premarket candle to the DAILY chart only
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeFeed
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2msupply status honesty[2m > [22m[2msurfaces a LIVE depth subscription REQUEST failure honestly as L2 ERROR
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/DailyCurrentDayCandle.test.ts[2m > [22m[2mmanager wiring — display-only, strategy truth intact[2m > [22m[2mserves the derived premarket candle to the DAILY chart only
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2msupply status honesty[2m > [22m[2msurfaces a LIVE depth subscription REQUEST failure honestly as L2 ERROR
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=1 D=0 day=no) stored(1m=1 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/DailyCurrentDayCandle.test.ts[2m > [22m[2mmanager wiring — display-only, strategy truth intact[2m > [22m[2mserves the derived premarket candle to the DAILY chart only
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mactivateSelection (generic display activation — SELECTED ≠ MONITORED)[2m > [22m[2mfully loads a never-universe ticker for display without marking it monitored
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeFeed
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mactivateSelection (generic display activation — SELECTED ≠ MONITORED)[2m > [22m[2mfully loads a never-universe ticker for display without marking it monitored
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mactivateSelection (generic display activation — SELECTED ≠ MONITORED)[2m > [22m[2mfully loads a never-universe ticker for display without marking it monitored
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/DailyCurrentDayCandle.test.ts[2m > [22m[2mmanager wiring — display-only, strategy truth intact[2m > [22m[2mserves the derived premarket candle to the DAILY chart only
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=yes) stored(1m=2 D=2) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mactivateSelection (generic display activation — SELECTED ≠ MONITORED)[2m > [22m[2mfully loads a never-universe ticker for display without marking it monitored
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mactivateSelection (generic display activation — SELECTED ≠ MONITORED)[2m > [22m[2mfully loads a never-universe ticker for display without marking it monitored
+[22m[39m[PaperParty QA] [boundary-1.watch] MSFT quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT historicalBars -> FakeFeed
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mactivateSelection (generic display activation — SELECTED ≠ MONITORED)[2m > [22m[2mfully loads a never-universe ticker for display without marking it monitored
+[22m[39m[PaperParty QA] [boundary-3.manager_received] MSFT 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mactivateSelection (generic display activation — SELECTED ≠ MONITORED)[2m > [22m[2mfully loads a never-universe ticker for display without marking it monitored
+[22m[39m[PaperParty QA] [boundary-3.manager_received] MSFT D -> 0
+
+ [32m✓[39m src/market-data/__tests__/MarketDataRouting.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 66[2mms[22m[39m
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mactivateSelection (generic display activation — SELECTED ≠ MONITORED)[2m > [22m[2mfully loads a never-universe ticker for display without marking it monitored
+[22m[39m[PaperParty QA] [boundary-7.seed] MSFT fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mactivateSelection (generic display activation — SELECTED ≠ MONITORED)[2m > [22m[2mreleases the previous display-only symbol on a switch; a monitored one stays
+[22m[39m[PaperParty QA] [boundary-1.watch] NVDA quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] NVDA streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] NVDA trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] NVDA depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] NVDA historicalBars -> FakeFeed
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 RECONNECT ALL DATA[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mpickHistoricalWinner tiebreaker favors providers with more premarket bars when scores are equal
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> Alpha
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> Alpha
+[PaperParty QA] [boundary-1.watch] AAPL trades -> Alpha
+[PaperParty QA] [boundary-1.watch] AAPL depth -> Alpha
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> Alpha
+
+[90mstdout[2m | src/market-data/__tests__/DailyCurrentDayCandle.test.ts[2m > [22m[2mmanager wiring — display-only, strategy truth intact[2m > [22m[2mtransitions at 09:30 — regular session serves the provider's normal daily bars
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeFeed
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mgeneration guard (late async never overwrites the new route)[2m > [22m[2ma superseded suppliers late 1m response is dropped after routing moved on
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> OldVendor
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> OldVendor
+[PaperParty QA] [boundary-1.watch] AAPL trades -> OldVendor
+[PaperParty QA] [boundary-1.watch] AAPL depth -> OldVendor
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> OldVendor
+[PaperParty QA] [boundary-3/3.historical_dispatch] AAPL 1m limit=800 -> MANUAL NextVendor
+[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mactivateSelection (generic display activation — SELECTED ≠ MONITORED)[2m > [22m[2mreleases the previous display-only symbol on a switch; a monitored one stays
+[22m[39m[PaperParty QA] [boundary-3.manager_received] NVDA 1m -> 2
+[PaperParty QA] [boundary-1.watch] MSFT quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT historicalBars -> FakeFeed
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 RECONNECT ALL DATA[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mpickHistoricalWinner tiebreaker favors providers with more premarket bars when scores are equal
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 786
+
+[90mstdout[2m | src/market-data/__tests__/DailyCurrentDayCandle.test.ts[2m > [22m[2mmanager wiring — display-only, strategy truth intact[2m > [22m[2mtransitions at 09:30 — regular session serves the provider's normal daily bars
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mgeneration guard (late async never overwrites the new route)[2m > [22m[2ma superseded suppliers late 1m response is dropped after routing moved on
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mactivateSelection (generic display activation — SELECTED ≠ MONITORED)[2m > [22m[2mreleases the previous display-only symbol on a switch; a monitored one stays
+[22m[39m[PaperParty QA] [boundary-3.manager_received] MSFT 1m -> 2
+[PaperParty QA] [boundary-3.manager_received] NVDA D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 RECONNECT ALL DATA[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mpickHistoricalWinner tiebreaker favors providers with more premarket bars when scores are equal
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/DailyCurrentDayCandle.test.ts[2m > [22m[2mmanager wiring — display-only, strategy truth intact[2m > [22m[2mtransitions at 09:30 — regular session serves the provider's normal daily bars
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mgeneration guard (late async never overwrites the new route)[2m > [22m[2ma superseded suppliers late 1m response is dropped after routing moved on
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mactivateSelection (generic display activation — SELECTED ≠ MONITORED)[2m > [22m[2mreleases the previous display-only symbol on a switch; a monitored one stays
+[22m[39m[PaperParty QA] [boundary-3.manager_received] MSFT D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mfast seed phase (concurrent, patience-capped)[2m > [22m[2ma slow provider never blocks the paint of a healthy competitor
+[22m[39m[PaperParty QA] [boundary-1.watch] TEST quotes -> Slow-feed
+[PaperParty QA] [boundary-1.watch] TEST streamingBars -> Slow-feed
+[PaperParty QA] [boundary-1.watch] TEST trades -> Slow-feed
+[PaperParty QA] [boundary-1.watch] TEST depth -> Slow-feed
+[PaperParty QA] [boundary-1.watch] TEST historicalBars -> Slow-feed
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 RECONNECT ALL DATA[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mpickHistoricalWinner tiebreaker favors providers with more premarket bars when scores are equal
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=786 D=0 day=no) stored(1m=400 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/DailyCurrentDayCandle.test.ts[2m > [22m[2mmanager wiring — display-only, strategy truth intact[2m > [22m[2mtransitions at 09:30 — regular session serves the provider's normal daily bars
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=yes) stored(1m=2 D=2) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mgeneration guard (late async never overwrites the new route)[2m > [22m[2ma superseded suppliers late 1m response is dropped after routing moved on
+[22m[39m[PaperParty QA] [boundary-3/3.historical_dispatch] AAPL 1m limit=800 -> MANUAL NextVendor
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mactivateSelection (generic display activation — SELECTED ≠ MONITORED)[2m > [22m[2mreleases the previous display-only symbol on a switch; a monitored one stays
+[22m[39m[PaperParty QA] [boundary-7.seed] NVDA fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 RECONNECT ALL DATA[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mpickHistoricalWinner tiebreaker favors providers with more premarket bars when scores are equal
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 1650
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mgeneration guard (late async never overwrites the new route)[2m > [22m[2ma superseded suppliers late 1m response is dropped after routing moved on
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mactivateSelection (generic display activation — SELECTED ≠ MONITORED)[2m > [22m[2mreleases the previous display-only symbol on a switch; a monitored one stays
+[22m[39m[PaperParty QA] [boundary-7.seed] MSFT fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 RECONNECT ALL DATA[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mpickHistoricalWinner tiebreaker favors providers with more premarket bars when scores are equal
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mgeneration guard (late async never overwrites the new route)[2m > [22m[2ma superseded suppliers late 1m response is dropped after routing moved on
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mactivateSelection (generic display activation — SELECTED ≠ MONITORED)[2m > [22m[2mreleases the previous display-only symbol on a switch; a monitored one stays
+[22m[39m[PaperParty QA] [boundary-1.watch] PLTR quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] PLTR streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] PLTR trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] PLTR depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] PLTR historicalBars -> FakeFeed
+
+ [31m❯[39m src/market-data/__tests__/DailyCurrentDayCandle.test.ts [2m([22m[2m12 tests[22m[2m | [22m[31m2 failed[39m[2m)[22m[32m 54[2mms[22m[39m
+   [32m✓[39m deriveCurrentDayDisplayCandle — premarket current-day candle [2m(6)[22m
+     [32m✓[39m builds today's candle from real premarket bars (open/high/low/close/volume all real)[32m 7[2mms[22m[39m
+     [32m✓[39m excludes overnight (pre-04:00) bars and new bars only count up to now[32m 1[2mms[22m[39m
+     [32m✓[39m returns null for the 09:30 boundary onward — the normal Daily candle takes over[32m 2[2mms[22m[39m
+     [32m✓[39m returns null for missing premarket data (never fabricates)[32m 1[2mms[22m[39m
+     [32m✓[39m returns null on weekends, NYSE holidays, and overnight (closed sessions)[32m 7[2mms[22m[39m
+     [32m✓[39m returns null after hours and never creates a separate after-hours candle[32m 1[2mms[22m[39m
+   [32m✓[39m applyCurrentDayDisplayCandle — series composition [2m(4)[22m
+     [32m✓[39m replaces today's provider bar with the derived candle — exactly one bar per date[32m 5[2mms[22m[39m
+     [32m✓[39m keeps historical Daily bars untouched and in order[32m 2[2mms[22m[39m
+     [32m✓[39m passes the series through unchanged when there is no derived candle[32m 1[2mms[22m[39m
+     [32m✓[39m collapses multiple same-date provider bars into one current-day slot[32m 2[2mms[22m[39m
+   [31m❯[39m manager wiring — display-only, strategy truth intact [2m(2)[22m
+[31m     [31m×[31m serves the derived premarket candle to the DAILY chart only[39m[32m 14[2mms[22m[39m
+[31m     [31m×[31m transitions at 09:30 — regular session serves the provider's normal daily bars[39m[32m 9[2mms[22m[39m
+[90mstdout[2m | src/market-data/__tests__/AutoRoutingIntegration.test.ts[2m > [22m[2mgeneration guard (late async never overwrites the new route)[2m > [22m[2ma superseded suppliers late 1m response is dropped after routing moved on
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mactivateSelection (generic display activation — SELECTED ≠ MONITORED)[2m > [22m[2mreleases the previous display-only symbol on a switch; a monitored one stays
+[22m[39m[PaperParty QA] [boundary-3.manager_received] PLTR 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MoomooMarketDataProvider.test.ts[2m > [22m[2mMoomoo/OpenD gateway lifecycle (OpenD auto-start states)[2m > [22m[2mWAITING FOR LOGIN surfaces the honest MOOMOO — LOGIN REQUIRED state
+[22m[39m[PaperParty QA] [boundary-live.moomoo_state] WAITING_FOR_LOGIN MOOMOO — LOGIN REQUIRED: finish the OpenD console login, then reconnect.
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 RECONNECT ALL DATA[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mincomplete cached history is not marked complete
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> SparseFeed
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> SparseFeed
+[PaperParty QA] [boundary-1.watch] AAPL trades -> SparseFeed
+[PaperParty QA] [boundary-1.watch] AAPL depth -> SparseFeed
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> SparseFeed
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mactivateSelection (generic display activation — SELECTED ≠ MONITORED)[2m > [22m[2mreleases the previous display-only symbol on a switch; a monitored one stays
+[22m[39m[PaperParty QA] [boundary-3.manager_received] PLTR D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MoomooMarketDataProvider.test.ts[2m > [22m[2mMoomoo/OpenD gateway lifecycle (OpenD auto-start states)[2m > [22m[2mOPEN D OFFLINE reports the gateway missing without inventing data
+[22m[39m[PaperParty QA] [boundary-live.moomoo_state] OPEN_D_OFFLINE OPEN D OFFLINE — OpenD.exe not found.
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 RECONNECT ALL DATA[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mincomplete cached history is not marked complete
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mactivateSelection (generic display activation — SELECTED ≠ MONITORED)[2m > [22m[2mreleases the previous display-only symbol on a switch; a monitored one stays
+[22m[39m[PaperParty QA] [boundary-7.seed] PLTR fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MoomooMarketDataProvider.test.ts[2m > [22m[2mMoomoo/OpenD gateway lifecycle (OpenD auto-start states)[2m > [22m[2mCONNECTED gateway + CONNECTED stream is a live provider with no lifecycle chip
+[22m[39m[PaperParty QA] [boundary-live.moomoo_state] CONNECTED subscribed=[NVDA]
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 RECONNECT ALL DATA[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mincomplete cached history is not marked complete
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+ [32m✓[39m src/market-data/__tests__/AutoRoutingIntegration.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 95[2mms[22m[39m
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mactivateSelection (generic display activation — SELECTED ≠ MONITORED)[2m > [22m[2mis idempotent on repeat selection and never marks anything monitored
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeFeed
+
+[90mstdout[2m | src/market-data/__tests__/MoomooMarketDataProvider.test.ts[2m > [22m[2mMoomoo/OpenD self-healing (M7 reconnect regime)[2m > [22m[2mnormalizes backend raw labels to the canonical enum (spaces → underscores)
+[22m[39m[PaperParty QA] [boundary-live.moomoo_state] OPEN_D_OFFLINE The Moomoo OpenD gateway is not delivering data yet.
+[PaperParty QA] [boundary-live.moomoo_state] WAITING_FOR_LOGIN The Moomoo OpenD gateway is not delivering data yet.
+[PaperParty QA] [boundary-live.moomoo_state] OPEN_D_RETRYING The Moomoo OpenD gateway is not delivering data yet.
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 RECONNECT ALL DATA[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mincomplete cached history is not marked complete
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mactivateSelection (generic display activation — SELECTED ≠ MONITORED)[2m > [22m[2mis idempotent on repeat selection and never marks anything monitored
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MoomooMarketDataProvider.test.ts[2m > [22m[2mMoomoo/OpenD self-healing (M7 reconnect regime)[2m > [22m[2mOPEN D EXIT → OFFLINE snapshot schedules a bounded auto-reconnect that heals to CONNECTED
+[22m[39m[PaperParty QA] [boundary-live.moomoo_state] OPEN_D_OFFLINE gateway exited
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 RECONNECT ALL DATA[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mmanual provider Bars override is authoritative: pinned provider wins
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> Pinned
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> Pinned
+[PaperParty QA] [boundary-1.watch] AAPL trades -> Pinned
+[PaperParty QA] [boundary-1.watch] AAPL depth -> Pinned
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> Pinned
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mactivateSelection (generic display activation — SELECTED ≠ MONITORED)[2m > [22m[2mis idempotent on repeat selection and never marks anything monitored
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MoomooMarketDataProvider.test.ts[2m > [22m[2mMoomoo/OpenD self-healing (M7 reconnect regime)[2m > [22m[2mWAITING FOR LOGIN never schedules a reconnect — a human action is not a retry storm
+[22m[39m[PaperParty QA] [boundary-live.moomoo_state] WAITING_FOR_LOGIN MOOMOO — LOGIN REQUIRED
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 RECONNECT ALL DATA[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mmanual provider Bars override is authoritative: pinned provider wins
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 1
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mactivateSelection (generic display activation — SELECTED ≠ MONITORED)[2m > [22m[2mis idempotent on repeat selection and never marks anything monitored
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MoomooMarketDataProvider.test.ts[2m > [22m[2mMoomoo/OpenD self-healing (M7 reconnect regime)[2m > [22m[2mOPEN D RETRYING surfaces the honest lifecycle AND re-arms recovery
+[22m[39m[PaperParty QA] [boundary-live.moomoo_state] OPEN_D_RETRYING relaunching in ~2s
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 RECONNECT ALL DATA[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mmanual provider Bars override is authoritative: pinned provider wins
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mactivateSelection (generic display activation — SELECTED ≠ MONITORED)[2m > [22m[2mhonestly resolves EMPTY when the provider delivers nothing (never hangs LOADING)
+[22m[39m[PaperParty QA] [boundary-1.watch] XYZ quotes -> EmptyFeed
+[PaperParty QA] [boundary-1.watch] XYZ streamingBars -> EmptyFeed
+[PaperParty QA] [boundary-1.watch] XYZ trades -> EmptyFeed
+[PaperParty QA] [boundary-1.watch] XYZ depth -> EmptyFeed
+[PaperParty QA] [boundary-1.watch] XYZ historicalBars -> EmptyFeed
+
+[90mstdout[2m | src/market-data/__tests__/MoomooMarketDataProvider.test.ts[2m > [22m[2mMoomoo/OpenD self-healing (M7 reconnect regime)[2m > [22m[2mrepeated Connect failures grow the bounded backoff — no spawn storm
+[22m[39m[PaperParty QA] [boundary-live.moomoo_state] OPEN_D_OFFLINE exited
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mactivateSelection (generic display activation — SELECTED ≠ MONITORED)[2m > [22m[2mhonestly resolves EMPTY when the provider delivers nothing (never hangs LOADING)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] XYZ 1m -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MoomooMarketDataProvider.test.ts[2m > [22m[2mMoomoo/OpenD self-healing (M7 reconnect regime)[2m > [22m[2mrepeated Connect failures grow the bounded backoff — no spawn storm
+[22m[39m[PaperParty QA] [boundary-live.moomoo_state] OPEN_D_OFFLINE exited
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mactivateSelection (generic display activation — SELECTED ≠ MONITORED)[2m > [22m[2mhonestly resolves EMPTY when the provider delivers nothing (never hangs LOADING)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] XYZ D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MoomooMarketDataProvider.test.ts[2m > [22m[2mMoomoo/OpenD self-healing (M7 reconnect regime)[2m > [22m[2mrepeated Connect failures grow the bounded backoff — no spawn storm
+[22m[39m[PaperParty QA] [boundary-live.moomoo_state] OPEN_D_OFFLINE exited
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mactivateSelection (generic display activation — SELECTED ≠ MONITORED)[2m > [22m[2mhonestly resolves EMPTY when the provider delivers nothing (never hangs LOADING)
+[22m[39m[PaperParty QA] [boundary-7.seed] XYZ fetched(1m=0 D=0 day=no) stored(1m=0 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 RECONNECT ALL DATA[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mmanual provider Bars override is authoritative: pinned provider wins
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=1 D=0 day=no) stored(1m=1 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MoomooMarketDataProvider.test.ts[2m > [22m[2mMoomoo/OpenD self-healing (M7 reconnect regime)[2m > [22m[2mrepeated Connect failures grow the bounded backoff — no spawn storm
+[22m[39m[PaperParty QA] [boundary-live.moomoo_state] OPEN_D_OFFLINE exited
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mactivateSelection (generic display activation — SELECTED ≠ MONITORED)[2m > [22m[2mhonestly resolves EMPTY when the provider delivers nothing (never hangs LOADING)
+[22m[39m[PaperParty QA] [boundary-live.quote] XYZ source=unknown bid=9.99 ask=10.01
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 RECONNECT ALL DATA[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mmanual provider Bars override is authoritative: pinned provider wins
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 1
+
+[90mstdout[2m | src/market-data/__tests__/MoomooMarketDataProvider.test.ts[2m > [22m[2mMoomoo/OpenD self-healing (M7 reconnect regime)[2m > [22m[2mrepeated Connect failures grow the bounded backoff — no spawn storm
+[22m[39m[PaperParty QA] [boundary-live.moomoo_state] OPEN_D_OFFLINE exited
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mactivateSelection (generic display activation — SELECTED ≠ MONITORED)[2m > [22m[2mincludes historicalBars in the supply surface so DAILY loading tracks the backfill
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeFeed
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 RECONNECT ALL DATA[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mmanual provider Bars override is authoritative: pinned provider wins
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MoomooMarketDataProvider.test.ts[2m > [22m[2mMoomoo/OpenD self-healing (M7 reconnect regime)[2m > [22m[2mrepeated Connect failures grow the bounded backoff — no spawn storm
+[22m[39m[PaperParty QA] [boundary-live.moomoo_state] OPEN_D_OFFLINE exited
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mactivateSelection (generic display activation — SELECTED ≠ MONITORED)[2m > [22m[2mincludes historicalBars in the supply surface so DAILY loading tracks the backfill
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 RECONNECT ALL DATA[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mmanual provider Bars override is authoritative: pinned provider wins
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 1
+
+[90mstdout[2m | src/market-data/__tests__/MoomooMarketDataProvider.test.ts[2m > [22m[2mMoomoo/OpenD self-healing (M7 reconnect regime)[2m > [22m[2mrepeated Connect failures grow the bounded backoff — no spawn storm
+[22m[39m[PaperParty QA] [boundary-live.moomoo_state] OPEN_D_OFFLINE exited
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mactivateSelection (generic display activation — SELECTED ≠ MONITORED)[2m > [22m[2mincludes historicalBars in the supply surface so DAILY loading tracks the backfill
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 RECONNECT ALL DATA[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mmanual provider Bars override is authoritative: pinned provider wins
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MoomooMarketDataProvider.test.ts[2m > [22m[2mMoomoo/OpenD self-healing (M7 reconnect regime)[2m > [22m[2mrecoverConnection() bypasses remaining backoff and restores DESIRED subscriptions
+[22m[39m[PaperParty QA] [boundary-live.moomoo_state] OPEN_D_OFFLINE The Moomoo OpenD gateway is not delivering data yet.
+[PaperParty QA] [boundary-live.moomoo_state] CONNECTED subscribed=[AAPL,MSFT]
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mactivateSelection (generic display activation — SELECTED ≠ MONITORED)[2m > [22m[2mincludes historicalBars in the supply surface so DAILY loading tracks the backfill
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 RECONNECT ALL DATA[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mmanual provider Bars override is authoritative: pinned provider wins
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=1 D=0 day=no) stored(1m=1 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MoomooMarketDataProvider.test.ts[2m > [22m[2mMoomoo/OpenD self-healing (M7 reconnect regime)[2m > [22m[2mrecoverConnection() bypasses remaining backoff and restores DESIRED subscriptions
+[22m[39m[PaperParty QA] [boundary-live.moomoo_resub] restored 2 quotes/1 bars/1 depth
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mtrades (Time & Sales) buffer integrity[2m > [22m[2mkeeps prints ordered by timestamp and capped at the bounded buffer
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeFeed
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 RECONNECT ALL DATA[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mmanual provider Bars override is authoritative: pinned provider wins
+[22m[39m[PaperParty QA] [boundary-3/3.historical_dispatch] AAPL 1m limit=800 -> MANUAL Pinned
+
+[90mstdout[2m | src/market-data/__tests__/MoomooMarketDataProvider.test.ts[2m > [22m[2mMoomoo/OpenD self-healing (M7 reconnect regime)[2m > [22m[2ma CONNECTED snapshot while retrying resets the regime (healthy, no stale retry)
+[22m[39m[PaperParty QA] [boundary-live.moomoo_state] OPEN_D_OFFLINE The Moomoo OpenD gateway is not delivering data yet.
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mtrades (Time & Sales) buffer integrity[2m > [22m[2mkeeps prints ordered by timestamp and capped at the bounded buffer
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 RECONNECT ALL DATA[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mmanual provider Bars override is authoritative: pinned provider wins
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 1
+
+[90mstdout[2m | src/market-data/__tests__/MoomooMarketDataProvider.test.ts[2m > [22m[2mMoomoo/OpenD self-healing (M7 reconnect regime)[2m > [22m[2mdisconnect() cancels an armed retry (clean teardown, no phantom reconnect)
+[22m[39m[PaperParty QA] [boundary-live.moomoo_state] OPEN_D_OFFLINE The Moomoo OpenD gateway is not delivering data yet.
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mtrades (Time & Sales) buffer integrity[2m > [22m[2mkeeps prints ordered by timestamp and capped at the bounded buffer
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 RECONNECT ALL DATA[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mmanual provider Bars override is authoritative: pinned provider wins
+[22m[39m[PaperParty QA] [boundary-3/3.historical_dispatch] AAPL 1m limit=none -> MANUAL Pinned
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mtrades (Time & Sales) buffer integrity[2m > [22m[2mkeeps prints ordered by timestamp and capped at the bounded buffer
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 RECONNECT ALL DATA[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mmanual provider Bars override is authoritative: pinned provider wins
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 1
+
+ [32m✓[39m src/market-data/__tests__/MoomooMarketDataProvider.test.ts [2m([22m[2m16 tests[22m[2m)[22m[32m 55[2mms[22m[39m
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mtrades (Time & Sales) buffer integrity[2m > [22m[2mtouches trades staleness and reports REALTIME while prints flow
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeFeed
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 RECONNECT ALL DATA[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mbackfill can enrich an already-visible fast seed
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> EnrichFeed
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> EnrichFeed
+[PaperParty QA] [boundary-1.watch] AAPL trades -> EnrichFeed
+[PaperParty QA] [boundary-1.watch] AAPL depth -> EnrichFeed
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> EnrichFeed
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mtrades (Time & Sales) buffer integrity[2m > [22m[2mtouches trades staleness and reports REALTIME while prints flow
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 RECONNECT ALL DATA[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mbackfill can enrich an already-visible fast seed
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 1
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mtrades (Time & Sales) buffer integrity[2m > [22m[2mtouches trades staleness and reports REALTIME while prints flow
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 RECONNECT ALL DATA[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mbackfill can enrich an already-visible fast seed
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mtrades (Time & Sales) buffer integrity[2m > [22m[2mtouches trades staleness and reports REALTIME while prints flow
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 RECONNECT ALL DATA[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mbackfill can enrich an already-visible fast seed
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=1 D=0 day=no) stored(1m=1 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mtrades (Time & Sales) buffer integrity[2m > [22m[2mclears the trade prints buffer on unwatch (no stale prints after cleanup)
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeFeed
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 RECONNECT ALL DATA[2m > [22m[2mrestores subscriptions and KEEPS cached bars visible across an outage
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeFeed
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mtrades (Time & Sales) buffer integrity[2m > [22m[2mclears the trade prints buffer on unwatch (no stale prints after cleanup)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 RECONNECT ALL DATA[2m > [22m[2mrestores subscriptions and KEEPS cached bars visible across an outage
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mtrades (Time & Sales) buffer integrity[2m > [22m[2mclears the trade prints buffer on unwatch (no stale prints after cleanup)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 RECONNECT ALL DATA[2m > [22m[2mrestores subscriptions and KEEPS cached bars visible across an outage
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mtrades (Time & Sales) buffer integrity[2m > [22m[2mclears the trade prints buffer on unwatch (no stale prints after cleanup)
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 RECONNECT ALL DATA[2m > [22m[2mrestores subscriptions and KEEPS cached bars visible across an outage
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mtrades (Time & Sales) buffer integrity[2m > [22m[2mkeeps per-symbol print buffers isolated across a symbol switch (no stale/mixed prints)
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> FakeFeed
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mpickHistoricalWinner tiebreaker favors providers with more premarket bars when scores are equal
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> Alpha
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> Alpha
+[PaperParty QA] [boundary-1.watch] AAPL trades -> Alpha
+[PaperParty QA] [boundary-1.watch] AAPL depth -> Alpha
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> Alpha
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mtrades (Time & Sales) buffer integrity[2m > [22m[2mkeeps per-symbol print buffers isolated across a symbol switch (no stale/mixed prints)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mpickHistoricalWinner tiebreaker favors providers with more premarket bars when scores are equal
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mtrades (Time & Sales) buffer integrity[2m > [22m[2mkeeps per-symbol print buffers isolated across a symbol switch (no stale/mixed prints)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mpickHistoricalWinner tiebreaker favors providers with more premarket bars when scores are equal
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mtrades (Time & Sales) buffer integrity[2m > [22m[2mkeeps per-symbol print buffers isolated across a symbol switch (no stale/mixed prints)
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mpickHistoricalWinner tiebreaker favors providers with more premarket bars when scores are equal
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=0 D=0 day=no) stored(1m=0 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mtrades (Time & Sales) buffer integrity[2m > [22m[2mkeeps per-symbol print buffers isolated across a symbol switch (no stale/mixed prints)
+[22m[39m[PaperParty QA] [boundary-1.watch] MSFT quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] MSFT historicalBars -> FakeFeed
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mpickHistoricalWinner tiebreaker favors providers with more premarket bars when scores are equal
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mtrades (Time & Sales) buffer integrity[2m > [22m[2mkeeps per-symbol print buffers isolated across a symbol switch (no stale/mixed prints)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] MSFT 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mpickHistoricalWinner tiebreaker favors providers with more premarket bars when scores are equal
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mtrades (Time & Sales) buffer integrity[2m > [22m[2mkeeps per-symbol print buffers isolated across a symbol switch (no stale/mixed prints)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] MSFT D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mincomplete cached history is not marked complete
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> SparseFeed
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> SparseFeed
+[PaperParty QA] [boundary-1.watch] AAPL trades -> SparseFeed
+[PaperParty QA] [boundary-1.watch] AAPL depth -> SparseFeed
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> SparseFeed
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mtrades (Time & Sales) buffer integrity[2m > [22m[2mkeeps per-symbol print buffers isolated across a symbol switch (no stale/mixed prints)
+[22m[39m[PaperParty QA] [boundary-7.seed] MSFT fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mincomplete cached history is not marked complete
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 1
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mtrades (Time & Sales) buffer integrity[2m > [22m[2mpreserves genuine provider print metadata through the buffer
+[22m[39m[PaperParty QA] [boundary-1.watch] NVDA quotes -> FakeFeed
+[PaperParty QA] [boundary-1.watch] NVDA streamingBars -> FakeFeed
+[PaperParty QA] [boundary-1.watch] NVDA trades -> FakeFeed
+[PaperParty QA] [boundary-1.watch] NVDA depth -> FakeFeed
+[PaperParty QA] [boundary-1.watch] NVDA historicalBars -> FakeFeed
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mincomplete cached history is not marked complete
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mtrades (Time & Sales) buffer integrity[2m > [22m[2mpreserves genuine provider print metadata through the buffer
+[22m[39m[PaperParty QA] [boundary-3.manager_received] NVDA 1m -> 2
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mincomplete cached history is not marked complete
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=1 D=0 day=no) stored(1m=1 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mtrades (Time & Sales) buffer integrity[2m > [22m[2mpreserves genuine provider print metadata through the buffer
+[22m[39m[PaperParty QA] [boundary-3.manager_received] NVDA D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mmanual provider Bars override is authoritative: pinned provider wins
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> Pinned
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> Pinned
+[PaperParty QA] [boundary-1.watch] AAPL trades -> Pinned
+[PaperParty QA] [boundary-1.watch] AAPL depth -> Pinned
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> Pinned
+
+[90mstdout[2m | src/market-data/__tests__/MarketDataSubscriptionManager.test.ts[2m > [22m[2mtrades (Time & Sales) buffer integrity[2m > [22m[2mpreserves genuine provider print metadata through the buffer
+[22m[39m[PaperParty QA] [boundary-7.seed] NVDA fetched(1m=2 D=0 day=no) stored(1m=2 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mmanual provider Bars override is authoritative: pinned provider wins
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 1
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mmanual provider Bars override is authoritative: pinned provider wins
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mmanual provider Bars override is authoritative: pinned provider wins
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=1 D=0 day=no) stored(1m=1 D=0) errors=false
+
+ [32m✓[39m src/market-data/__tests__/MarketDataSubscriptionManager.test.ts [2m([22m[2m24 tests[22m[2m)[22m[32m 94[2mms[22m[39m
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mmanual provider Bars override is authoritative: pinned provider wins
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 1
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mmanual provider Bars override is authoritative: pinned provider wins
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mmanual provider Bars override is authoritative: pinned provider wins
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 1
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mmanual provider Bars override is authoritative: pinned provider wins
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mmanual provider Bars override is authoritative: pinned provider wins
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=1 D=0 day=no) stored(1m=1 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mmanual provider Bars override is authoritative: pinned provider wins
+[22m[39m[PaperParty QA] [boundary-3/3.historical_dispatch] AAPL 1m limit=800 -> MANUAL Pinned
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mmanual provider Bars override is authoritative: pinned provider wins
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 1
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mmanual provider Bars override is authoritative: pinned provider wins
+[22m[39m[PaperParty QA] [boundary-3/3.historical_dispatch] AAPL 1m limit=none -> MANUAL Pinned
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mmanual provider Bars override is authoritative: pinned provider wins
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 1
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mbackfill can enrich an already-visible fast seed
+[22m[39m[PaperParty QA] [boundary-1.watch] AAPL quotes -> EnrichFeed
+[PaperParty QA] [boundary-1.watch] AAPL streamingBars -> EnrichFeed
+[PaperParty QA] [boundary-1.watch] AAPL trades -> EnrichFeed
+[PaperParty QA] [boundary-1.watch] AAPL depth -> EnrichFeed
+[PaperParty QA] [boundary-1.watch] AAPL historicalBars -> EnrichFeed
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mbackfill can enrich an already-visible fast seed
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL 1m -> 1
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mbackfill can enrich an already-visible fast seed
+[22m[39m[PaperParty QA] [boundary-3.manager_received] AAPL D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/SelfHealing.test.ts[2m > [22m[2mM7 premarket bar integrity (honest extended-hours coverage)[2m > [22m[2mbackfill can enrich an already-visible fast seed
+[22m[39m[PaperParty QA] [boundary-7.seed] AAPL fetched(1m=1 D=0 day=no) stored(1m=1 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalBarsRouting.test.ts[2m > [22m[2mcoverage-aware Bars AUTO routing[2m > [22m[2mfalls back to fuller extended history, aligns live bars to its source, and records usable coverage
+[22m[39m[PaperParty QA] [boundary-1.watch] TEST quotes -> RTH-only
+[PaperParty QA] [boundary-1.watch] TEST streamingBars -> RTH-only
+[PaperParty QA] [boundary-1.watch] TEST trades -> RTH-only
+[PaperParty QA] [boundary-1.watch] TEST depth -> RTH-only
+[PaperParty QA] [boundary-1.watch] TEST historicalBars -> RTH-only
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalBarsRouting.test.ts[2m > [22m[2mcoverage-aware Bars AUTO routing[2m > [22m[2mfalls back to fuller extended history, aligns live bars to its source, and records usable coverage
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST 1m -> 3900
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalBarsRouting.test.ts[2m > [22m[2mcoverage-aware Bars AUTO routing[2m > [22m[2mfalls back to fuller extended history, aligns live bars to its source, and records usable coverage
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalBarsRouting.test.ts[2m > [22m[2mcoverage-aware Bars AUTO routing[2m > [22m[2mfalls back to fuller extended history, aligns live bars to its source, and records usable coverage
+[22m[39m[PaperParty QA] [boundary-7.seed] TEST fetched(1m=3900 D=0 day=no) stored(1m=400 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalBarsRouting.test.ts[2m > [22m[2mcoverage-aware Bars AUTO routing[2m > [22m[2mfalls back to fuller extended history, aligns live bars to its source, and records usable coverage
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST 1m -> 9600
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalBarsRouting.test.ts[2m > [22m[2mcoverage-aware Bars AUTO routing[2m > [22m[2mfalls back to fuller extended history, aligns live bars to its source, and records usable coverage
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalBarsRouting.test.ts[2m > [22m[2mcoverage-aware Bars AUTO routing[2m > [22m[2mfalls back to fuller extended history, aligns live bars to its source, and records usable coverage
+[22m[39m[PaperParty QA] [boundary-7.seed] TEST fetched(1m=9600 D=0 day=no) stored(1m=400 D=0) errors=false
+
+ [32m✓[39m src/indicators/__tests__/session.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 56[2mms[22m[39m
+ [32m✓[39m src/universe/__tests__/TickerUniverseStore.test.ts [2m([22m[2m16 tests[22m[2m)[22m[32m 35[2mms[22m[39m
+ [32m✓[39m src/market-data/__tests__/Aggregation.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 73[2mms[22m[39m
+ [32m✓[39m src/components/charts/__tests__/chartMath.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 16[2mms[22m[39m
+ [32m✓[39m src/universe/__tests__/KeyLevelStore.test.ts [2m([22m[2m18 tests[22m[2m)[22m[32m 55[2mms[22m[39m
+ [32m✓[39m src/market-data/__tests__/BoundedReconnect.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 75[2mms[22m[39m
+[90mstdout[2m | src/market-data/__tests__/HistoricalBarsRouting.test.ts[2m > [22m[2mcoverage-aware Bars AUTO routing[2m > [22m[2mmanual Moomoo history reaches the exact manager series used as chart input with PRE and ATH intact
+[22m[39m[PaperParty QA] [boundary-1.watch] TEST quotes -> Moomoo/OpenD
+[PaperParty QA] [boundary-1.watch] TEST streamingBars -> Moomoo/OpenD
+[PaperParty QA] [boundary-1.watch] TEST trades -> Moomoo/OpenD
+[PaperParty QA] [boundary-1.watch] TEST depth -> Moomoo/OpenD
+[PaperParty QA] [boundary-1.watch] TEST historicalBars -> Moomoo/OpenD
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalBarsRouting.test.ts[2m > [22m[2mcoverage-aware Bars AUTO routing[2m > [22m[2mmanual Moomoo history reaches the exact manager series used as chart input with PRE and ATH intact
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST 1m -> 9600
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalBarsRouting.test.ts[2m > [22m[2mcoverage-aware Bars AUTO routing[2m > [22m[2mmanual Moomoo history reaches the exact manager series used as chart input with PRE and ATH intact
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalBarsRouting.test.ts[2m > [22m[2mcoverage-aware Bars AUTO routing[2m > [22m[2mmanual Moomoo history reaches the exact manager series used as chart input with PRE and ATH intact
+[22m[39m[PaperParty QA] [boundary-7.seed] TEST fetched(1m=9600 D=0 day=no) stored(1m=400 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/AlpacaMarketDataProvider.test.ts[2m > [22m[2mAlpaca capability honesty[2m > [22m[2msubscribeDepth is an honest no-op that never fabricates a book
+[22m[39m[Alpaca Market Data] Level 2 depth is not available on the free IEX plan.
+
+ [32m✓[39m src/market-data/__tests__/AlpacaMarketDataProvider.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 29[2mms[22m[39m
+[90mstdout[2m | src/market-data/__tests__/HistoricalBarsRouting.test.ts[2m > [22m[2mcoverage-aware Bars AUTO routing[2m > [22m[2mdoes NOT call a date with a few stray extended bars "covered" (density honesty)
+[22m[39m[PaperParty QA] [boundary-1.watch] TEST quotes -> Sparse-feed
+[PaperParty QA] [boundary-1.watch] TEST streamingBars -> Sparse-feed
+[PaperParty QA] [boundary-1.watch] TEST trades -> Sparse-feed
+[PaperParty QA] [boundary-1.watch] TEST depth -> Sparse-feed
+[PaperParty QA] [boundary-1.watch] TEST historicalBars -> Sparse-feed
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalBarsRouting.test.ts[2m > [22m[2mcoverage-aware Bars AUTO routing[2m > [22m[2mdoes NOT call a date with a few stray extended bars "covered" (density honesty)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST 1m -> 30
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalBarsRouting.test.ts[2m > [22m[2mcoverage-aware Bars AUTO routing[2m > [22m[2mdoes NOT call a date with a few stray extended bars "covered" (density honesty)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalBarsRouting.test.ts[2m > [22m[2mcoverage-aware Bars AUTO routing[2m > [22m[2mdoes NOT call a date with a few stray extended bars "covered" (density honesty)
+[22m[39m[PaperParty QA] [boundary-7.seed] TEST fetched(1m=30 D=0 day=no) stored(1m=30 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalBarsRouting.test.ts[2m > [22m[2mcoverage-aware Bars AUTO routing[2m > [22m[2mdoes NOT call a date with a few stray extended bars "covered" (density honesty)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST 1m -> 9600
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalBarsRouting.test.ts[2m > [22m[2mcoverage-aware Bars AUTO routing[2m > [22m[2mdoes NOT call a date with a few stray extended bars "covered" (density honesty)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalBarsRouting.test.ts[2m > [22m[2mcoverage-aware Bars AUTO routing[2m > [22m[2mdoes NOT call a date with a few stray extended bars "covered" (density honesty)
+[22m[39m[PaperParty QA] [boundary-7.seed] TEST fetched(1m=9600 D=0 day=no) stored(1m=400 D=0) errors=false
+
+ [31m❯[39m src/market-data/__tests__/HistoricalBarsRouting.test.ts [2m([22m[2m3 tests[22m[2m | [22m[31m3 failed[39m[2m)[22m[33m 1406[2mms[22m[39m
+   [31m❯[39m coverage-aware Bars AUTO routing [2m(3)[22m
+[31m     [31m×[31m falls back to fuller extended history, aligns live bars to its source, and records usable coverage[39m[33m 540[2mms[22m[39m
+[31m     [31m×[31m manual Moomoo history reaches the exact manager series used as chart input with PRE and ATH intact[39m[33m 489[2mms[22m[39m
+[31m     [31m×[31m does NOT call a date with a few stray extended bars "covered" (density honesty)[39m[33m 368[2mms[22m[39m
+ [32m✓[39m src/market-data/__tests__/AutoDataRouter.test.ts [2m([22m[2m16 tests[22m[2m)[22m[32m 18[2mms[22m[39m
+[90mstdout[2m | src/market-data/__tests__/WebullMarketDataProvider.test.ts[2m > [22m[2mWebull capability honesty[2m > [22m[2msubscribeDepth is an honest no-op that never fabricates a book
+[22m[39m[Webull Market Data] Level 2 depth is not available on this backup feed.
+
+[90mstdout[2m | src/market-data/__tests__/WebullMarketDataProvider.test.ts[2m > [22m[2mWebull trade normalization (Time & Sales)[2m > [22m[2madvances the L1 tape last price from a genuine print once the tape is seeded
+[22m[39m[PaperParty QA] [boundary-4.webull_snapshot] SOFI lastQuote=yes OHLC=yes
+
+[90mstdout[2m | src/market-data/__tests__/WebullMarketDataProvider.test.ts[2m > [22m[2mWebull day snapshot seeding (closed-market L1 + day stats)[2m > [22m[2mseeds bid/ask/last from the REST snapshot lastQuote and fills day stats from real values
+[22m[39m[PaperParty QA] [boundary-4.webull_snapshot] AAPL lastQuote=yes OHLC=yes
+
+ [32m✓[39m src/market-data/__tests__/WebullMarketDataProvider.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 20[2mms[22m[39m
+ [32m✓[39m src/indicators/__tests__/IndicatorStore.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 20[2mms[22m[39m
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mfast seed phase (concurrent, patience-capped)[2m > [22m[2ma slow provider never blocks the paint of a healthy competitor
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST 1m -> 960
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mfast seed phase (concurrent, patience-capped)[2m > [22m[2ma slow provider never blocks the paint of a healthy competitor
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mfast seed phase (concurrent, patience-capped)[2m > [22m[2ma slow provider never blocks the paint of a healthy competitor
+[22m[39m[PaperParty QA] [boundary-7.seed] TEST fetched(1m=960 D=0 day=no) stored(1m=400 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mfast seed phase (concurrent, patience-capped)[2m > [22m[2ma slow provider never blocks the paint of a healthy competitor
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST 1m -> 960
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mfast seed phase (concurrent, patience-capped)[2m > [22m[2ma slow provider never blocks the paint of a healthy competitor
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mfast seed phase (concurrent, patience-capped)[2m > [22m[2ma slow provider never blocks the paint of a healthy competitor
+[22m[39m[PaperParty QA] [boundary-7.seed] TEST fetched(1m=960 D=0 day=no) stored(1m=400 D=0) errors=false
+
+ [32m✓[39m src/components/panels/__tests__/DataSourcePanel.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m✓[39m src/market-data/__tests__/historicalBars.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 1939[2mms[22m[39m
+   [32m✓[39m bounded extended-hours 1m history [2m(4)[22m
+     [33m[2m✓[22m[39m retains approximately ten full trading days in a fixed-size buffer[33m 1770[2mms[22m[39m
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmanual Bars pin (Webull-style history-only provider)[2m > [22m[2mroutes historical bars to a history-only provider on demand
+[22m[39m[PaperParty QA] [boundary-1.watch] TEST quotes -> Webull
+[PaperParty QA] [boundary-1.watch] TEST streamingBars -> Rich
+[PaperParty QA] [boundary-1.watch] TEST trades -> Webull
+[PaperParty QA] [boundary-1.watch] TEST depth -> Rich
+[PaperParty QA] [boundary-1.watch] TEST historicalBars -> Webull
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmanual Bars pin (Webull-style history-only provider)[2m > [22m[2mroutes historical bars to a history-only provider on demand
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST 1m -> 13440
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmanual Bars pin (Webull-style history-only provider)[2m > [22m[2mroutes historical bars to a history-only provider on demand
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmanual Bars pin (Webull-style history-only provider)[2m > [22m[2mroutes historical bars to a history-only provider on demand
+[22m[39m[PaperParty QA] [boundary-7.seed] TEST fetched(1m=13440 D=0 day=no) stored(1m=400 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmanual Bars pin (Webull-style history-only provider)[2m > [22m[2mroutes historical bars to a history-only provider on demand
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST 1m -> 13440
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmanual Bars pin (Webull-style history-only provider)[2m > [22m[2mroutes historical bars to a history-only provider on demand
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmanual Bars pin (Webull-style history-only provider)[2m > [22m[2mroutes historical bars to a history-only provider on demand
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST 1m -> 13440
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmanual Bars pin (Webull-style history-only provider)[2m > [22m[2mroutes historical bars to a history-only provider on demand
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmanual Bars pin (Webull-style history-only provider)[2m > [22m[2mroutes historical bars to a history-only provider on demand
+[22m[39m[PaperParty QA] [boundary-7.seed] TEST fetched(1m=13440 D=0 day=no) stored(1m=400 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmanual Bars pin (Webull-style history-only provider)[2m > [22m[2mroutes historical bars to a history-only provider on demand
+[22m[39m[PaperParty QA] [boundary-3/3.historical_dispatch] TEST 1m limit=800 -> MANUAL Webull
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmanual Bars pin (Webull-style history-only provider)[2m > [22m[2mroutes historical bars to a history-only provider on demand
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST 1m -> 13440
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmanual Bars pin (Webull-style history-only provider)[2m > [22m[2ma manual pin that returns NO bars stays honestly empty (no silent fallback)
+[22m[39m[PaperParty QA] [boundary-1.watch] TEST quotes -> Empty
+[PaperParty QA] [boundary-1.watch] TEST streamingBars -> Rich
+[PaperParty QA] [boundary-1.watch] TEST trades -> Empty
+[PaperParty QA] [boundary-1.watch] TEST depth -> Rich
+[PaperParty QA] [boundary-1.watch] TEST historicalBars -> Empty
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmanual Bars pin (Webull-style history-only provider)[2m > [22m[2ma manual pin that returns NO bars stays honestly empty (no silent fallback)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST 1m -> 0
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmanual Bars pin (Webull-style history-only provider)[2m > [22m[2ma manual pin that returns NO bars stays honestly empty (no silent fallback)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmanual Bars pin (Webull-style history-only provider)[2m > [22m[2ma manual pin that returns NO bars stays honestly empty (no silent fallback)
+[22m[39m[PaperParty QA] [boundary-7.seed] TEST fetched(1m=0 D=0 day=no) stored(1m=0 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmanual Bars pin (Webull-style history-only provider)[2m > [22m[2ma manual pin that returns NO bars stays honestly empty (no silent fallback)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST 1m -> 13440
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmanual Bars pin (Webull-style history-only provider)[2m > [22m[2ma manual pin that returns NO bars stays honestly empty (no silent fallback)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmanual Bars pin (Webull-style history-only provider)[2m > [22m[2ma manual pin that returns NO bars stays honestly empty (no silent fallback)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST 1m -> 0
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmanual Bars pin (Webull-style history-only provider)[2m > [22m[2ma manual pin that returns NO bars stays honestly empty (no silent fallback)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmanual Bars pin (Webull-style history-only provider)[2m > [22m[2ma manual pin that returns NO bars stays honestly empty (no silent fallback)
+[22m[39m[PaperParty QA] [boundary-7.seed] TEST fetched(1m=0 D=0 day=no) stored(1m=0 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmanual Bars pin (Webull-style history-only provider)[2m > [22m[2ma manual pin that returns NO bars stays honestly empty (no silent fallback)
+[22m[39m[PaperParty QA] [boundary-3/3.historical_dispatch] TEST 1m limit=800 -> MANUAL Empty
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmanual Bars pin (Webull-style history-only provider)[2m > [22m[2ma manual pin that returns NO bars stays honestly empty (no silent fallback)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST 1m -> 0
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmanual Bars pin (Webull-style history-only provider)[2m > [22m[2ma manual pin whose 1m request FAILS surfaces the error (no silent fallback)
+[22m[39m[PaperParty QA] [boundary-1.watch] TEST quotes -> Broken
+[PaperParty QA] [boundary-1.watch] TEST streamingBars -> Broken
+[PaperParty QA] [boundary-1.watch] TEST trades -> Broken
+[PaperParty QA] [boundary-1.watch] TEST depth -> Broken
+[PaperParty QA] [boundary-1.watch] TEST historicalBars -> Broken
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmanual Bars pin (Webull-style history-only provider)[2m > [22m[2ma manual pin whose 1m request FAILS surfaces the error (no silent fallback)
+[22m[39m[PaperParty QA] [boundary-3.manager_error] TEST 1m via Broken ERR boom
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmanual Bars pin (Webull-style history-only provider)[2m > [22m[2ma manual pin whose 1m request FAILS surfaces the error (no silent fallback)
+[22m[39m[PaperParty QA] [boundary-3.manager_error] TEST D via Broken ERR boom
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmanual Bars pin (Webull-style history-only provider)[2m > [22m[2ma manual pin whose 1m request FAILS surfaces the error (no silent fallback)
+[22m[39m[PaperParty QA] [boundary-7.seed] TEST fetched(1m=0 D=0 day=no) stored(1m=0 D=0) errors=true
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmanual Bars pin (Webull-style history-only provider)[2m > [22m[2ma manual pin whose 1m request FAILS surfaces the error (no silent fallback)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST 1m -> 13440
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmanual Bars pin (Webull-style history-only provider)[2m > [22m[2ma manual pin whose 1m request FAILS surfaces the error (no silent fallback)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmanual Bars pin (Webull-style history-only provider)[2m > [22m[2ma manual pin whose 1m request FAILS surfaces the error (no silent fallback)
+[22m[39m[PaperParty QA] [boundary-3.manager_error] TEST 1m via Broken ERR boom
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmanual Bars pin (Webull-style history-only provider)[2m > [22m[2ma manual pin whose 1m request FAILS surfaces the error (no silent fallback)
+[22m[39m[PaperParty QA] [boundary-3.manager_error] TEST D via Broken ERR boom
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmanual Bars pin (Webull-style history-only provider)[2m > [22m[2ma manual pin whose 1m request FAILS surfaces the error (no silent fallback)
+[22m[39m[PaperParty QA] [boundary-7.seed] TEST fetched(1m=0 D=0 day=no) stored(1m=0 D=0) errors=true
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmanual Bars pin (Webull-style history-only provider)[2m > [22m[2ma manual pin whose 1m request FAILS surfaces the error (no silent fallback)
+[22m[39m[PaperParty QA] [boundary-3/3.historical_dispatch] TEST 1m limit=800 -> MANUAL Broken
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmanual Bars pin (Webull-style history-only provider)[2m > [22m[2ma manual pin whose 1m request FAILS surfaces the error (no silent fallback)
+[22m[39m[PaperParty QA] [boundary-3.manager_error] TEST 1m via Broken ERR boom
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2masync deep backfill (fire-and-forget upgrade)[2m > [22m[2mdeep-fills the 10-trading-day window and source-replaces a shallow fast paint
+[22m[39m[PaperParty QA] [boundary-1.watch] TEST quotes -> Shallow
+[PaperParty QA] [boundary-1.watch] TEST streamingBars -> Shallow
+[PaperParty QA] [boundary-1.watch] TEST trades -> Shallow
+[PaperParty QA] [boundary-1.watch] TEST depth -> Shallow
+[PaperParty QA] [boundary-1.watch] TEST historicalBars -> Shallow
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2masync deep backfill (fire-and-forget upgrade)[2m > [22m[2mdeep-fills the 10-trading-day window and source-replaces a shallow fast paint
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST 1m -> 960
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2masync deep backfill (fire-and-forget upgrade)[2m > [22m[2mdeep-fills the 10-trading-day window and source-replaces a shallow fast paint
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2masync deep backfill (fire-and-forget upgrade)[2m > [22m[2mdeep-fills the 10-trading-day window and source-replaces a shallow fast paint
+[22m[39m[PaperParty QA] [boundary-7.seed] TEST fetched(1m=960 D=0 day=no) stored(1m=400 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2masync deep backfill (fire-and-forget upgrade)[2m > [22m[2mdeep-fills the 10-trading-day window and source-replaces a shallow fast paint
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST 1m -> 9600
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2masync deep backfill (fire-and-forget upgrade)[2m > [22m[2mdeep-fills the 10-trading-day window and source-replaces a shallow fast paint
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2masync deep backfill (fire-and-forget upgrade)[2m > [22m[2mdeep-fills the 10-trading-day window and source-replaces a shallow fast paint
+[22m[39m[PaperParty QA] [boundary-7.seed] TEST fetched(1m=9600 D=0 day=no) stored(1m=400 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2masync deep backfill (fire-and-forget upgrade)[2m > [22m[2mre-seeds within the TTL never re-deep and borrow the fresh cache instead of re-requesting
+[22m[39m[PaperParty QA] [boundary-1.watch] TEST quotes -> Shallow
+[PaperParty QA] [boundary-1.watch] TEST streamingBars -> Shallow
+[PaperParty QA] [boundary-1.watch] TEST trades -> Shallow
+[PaperParty QA] [boundary-1.watch] TEST depth -> Shallow
+[PaperParty QA] [boundary-1.watch] TEST historicalBars -> Shallow
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2masync deep backfill (fire-and-forget upgrade)[2m > [22m[2mre-seeds within the TTL never re-deep and borrow the fresh cache instead of re-requesting
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST 1m -> 960
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2masync deep backfill (fire-and-forget upgrade)[2m > [22m[2mre-seeds within the TTL never re-deep and borrow the fresh cache instead of re-requesting
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2masync deep backfill (fire-and-forget upgrade)[2m > [22m[2mre-seeds within the TTL never re-deep and borrow the fresh cache instead of re-requesting
+[22m[39m[PaperParty QA] [boundary-7.seed] TEST fetched(1m=960 D=0 day=no) stored(1m=400 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2masync deep backfill (fire-and-forget upgrade)[2m > [22m[2mre-seeds within the TTL never re-deep and borrow the fresh cache instead of re-requesting
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST 1m -> 9600
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2masync deep backfill (fire-and-forget upgrade)[2m > [22m[2mre-seeds within the TTL never re-deep and borrow the fresh cache instead of re-requesting
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2masync deep backfill (fire-and-forget upgrade)[2m > [22m[2mre-seeds within the TTL never re-deep and borrow the fresh cache instead of re-requesting
+[22m[39m[PaperParty QA] [boundary-7.seed] TEST fetched(1m=9600 D=0 day=no) stored(1m=400 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmonotonic extended-hours history (a later inferior result never replaces a better series)[2m > [22m[2mkeeps the complete deep series when later fast AND deep winners are worse (disappearing-history regression)
+[22m[39m[PaperParty QA] [boundary-1.watch] TEST quotes -> Recent-Day
+[PaperParty QA] [boundary-1.watch] TEST streamingBars -> Recent-Day
+[PaperParty QA] [boundary-1.watch] TEST trades -> Recent-Day
+[PaperParty QA] [boundary-1.watch] TEST depth -> Recent-Day
+[PaperParty QA] [boundary-1.watch] TEST historicalBars -> Recent-Day
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmonotonic extended-hours history (a later inferior result never replaces a better series)[2m > [22m[2mkeeps the complete deep series when later fast AND deep winners are worse (disappearing-history regression)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST 1m -> 960
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmonotonic extended-hours history (a later inferior result never replaces a better series)[2m > [22m[2mkeeps the complete deep series when later fast AND deep winners are worse (disappearing-history regression)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmonotonic extended-hours history (a later inferior result never replaces a better series)[2m > [22m[2mkeeps the complete deep series when later fast AND deep winners are worse (disappearing-history regression)
+[22m[39m[PaperParty QA] [boundary-7.seed] TEST fetched(1m=960 D=0 day=no) stored(1m=400 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmonotonic extended-hours history (a later inferior result never replaces a better series)[2m > [22m[2mkeeps the complete deep series when later fast AND deep winners are worse (disappearing-history regression)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST 1m -> 9600
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmonotonic extended-hours history (a later inferior result never replaces a better series)[2m > [22m[2mkeeps the complete deep series when later fast AND deep winners are worse (disappearing-history regression)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmonotonic extended-hours history (a later inferior result never replaces a better series)[2m > [22m[2mkeeps the complete deep series when later fast AND deep winners are worse (disappearing-history regression)
+[22m[39m[PaperParty QA] [boundary-7.seed] TEST fetched(1m=9600 D=0 day=no) stored(1m=400 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmonotonic extended-hours history (a later inferior result never replaces a better series)[2m > [22m[2mkeeps the complete deep series when later fast AND deep winners are worse (disappearing-history regression)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST 1m -> 960
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmonotonic extended-hours history (a later inferior result never replaces a better series)[2m > [22m[2mkeeps the complete deep series when later fast AND deep winners are worse (disappearing-history regression)
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmonotonic extended-hours history (a later inferior result never replaces a better series)[2m > [22m[2mkeeps the complete deep series when later fast AND deep winners are worse (disappearing-history regression)
+[22m[39m[PaperParty QA] [boundary-7.seed] TEST fetched(1m=960 D=0 day=no) stored(1m=400 D=0) errors=false
+
+ [31m❯[39m src/market-data/__tests__/SelfHealing.test.ts [2m([22m[2m20 tests[22m[2m | [22m[31m11 failed[39m[2m)[22m[33m 5220[2mms[22m[39m
+   [31m❯[39m M7 provider-health honesty (RECONNECTING / STALE / CONNECTED) [2m(2)[22m
+[31m     [31m×[31m a provider mid-recovery reads RECONNECTING and fills recovering[] truthfully[39m[32m 21[2mms[22m[39m
+[31m     [31m×[31m a connected feed gone quiet on a LIVE session reads STALE (capability-aware)[39m[32m 31[2mms[22m[39m
+   [31m❯[39m M7 automatic stale-session recovery (AUTO beat + hysteresis) [2m(2)[22m
+[31m     [31m×[31m AUTO recovers a stale-but-connected provider during a LIVE session, at most once per cooldown[39m[32m 18[2mms[22m[39m
+     [32m✓[39m AUTO never recovers when the session is CLOSED (weekend/holiday — data not expected)[32m 7[2mms[22m[39m
+   [31m❯[39m M7 manual per-provider [RETRY] [2m(2)[22m
+[31m     [31m×[31m is single-flight: concurrent recovery calls coalesce onto ONE attempt[39m[32m 3[2mms[22m[39m
+[31m     [31m×[31m reports honest failures: unknown provider and thrown recovery[39m[32m 1[2mms[22m[39m
+   [31m❯[39m M7 RECONNECT ALL DATA [2m(7)[22m
+[31m     [31m×[31m recovers every provider in parallel — an independent failure never blocks the others[39m[32m 2[2mms[22m[39m
+     [32m✓[39m M7 premarket bar integrity (honest extended-hours coverage) [2m(4)[22m
+       [32m✓[39m pickHistoricalWinner tiebreaker favors providers with more premarket bars when scores are equal[32m 39[2mms[22m[39m
+       [32m✓[39m incomplete cached history is not marked complete[32m 49[2mms[22m[39m
+       [32m✓[39m manual provider Bars override is authoritative: pinned provider wins[32m 13[2mms[22m[39m
+       [32m✓[39m backfill can enrich an already-visible fast seed[32m 2[2mms[22m[39m
+[31m     [31m×[31m is single-flight; recoveringAll stays honest while the action runs[39m[32m 1[2mms[22m[39m
+[31m     [31m×[31m restores subscriptions and KEEPS cached bars visible across an outage[39m[32m 3[2mms[22m[39m
+   [32m✓[39m M7 premarket bar integrity (honest extended-hours coverage) [2m(4)[22m
+     [32m✓[39m pickHistoricalWinner tiebreaker favors providers with more premarket bars when scores are equal[32m 4[2mms[22m[39m
+     [32m✓[39m incomplete cached history is not marked complete[32m 2[2mms[22m[39m
+     [32m✓[39m manual provider Bars override is authoritative: pinned provider wins[32m 3[2mms[22m[39m
+     [32m✓[39m backfill can enrich an already-visible fast seed[32m 2[2mms[22m[39m
+   [31m❯[39m M7 hung backfill → bounded ERROR, never permanent LOADING [2m(1)[22m
+[31m     [31m×[31m resolves a never-returning historical request with a timeout and a capability ERROR[39m[33m 5009[2mms[22m[39m
+   [31m❯[39m M7 network restoration [2m(2)[22m
+[31m     [31m×[31m offline marks networkOffline; the online event recovers every provider[39m[32m 3[2mms[22m[39m
+[31m     [31m×[31m destroy() unbinds the network listeners (no leaked handlers)[39m[32m 2[2mms[22m[39m
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmonotonic extended-hours history (a later inferior result never replaces a better series)[2m > [22m[2mkeeps the manual Bars pin authoritative through later async re-seed phases
+[22m[39m[PaperParty QA] [boundary-1.watch] TEST quotes -> Pinned-M
+[PaperParty QA] [boundary-1.watch] TEST streamingBars -> Pinned-M
+[PaperParty QA] [boundary-1.watch] TEST trades -> Pinned-M
+[PaperParty QA] [boundary-1.watch] TEST depth -> Pinned-M
+[PaperParty QA] [boundary-1.watch] TEST historicalBars -> Pinned-M
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmonotonic extended-hours history (a later inferior result never replaces a better series)[2m > [22m[2mkeeps the manual Bars pin authoritative through later async re-seed phases
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST 1m -> 960
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmonotonic extended-hours history (a later inferior result never replaces a better series)[2m > [22m[2mkeeps the manual Bars pin authoritative through later async re-seed phases
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmonotonic extended-hours history (a later inferior result never replaces a better series)[2m > [22m[2mkeeps the manual Bars pin authoritative through later async re-seed phases
+[22m[39m[PaperParty QA] [boundary-7.seed] TEST fetched(1m=960 D=0 day=no) stored(1m=400 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmonotonic extended-hours history (a later inferior result never replaces a better series)[2m > [22m[2mkeeps the manual Bars pin authoritative through later async re-seed phases
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST 1m -> 9600
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmonotonic extended-hours history (a later inferior result never replaces a better series)[2m > [22m[2mkeeps the manual Bars pin authoritative through later async re-seed phases
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmonotonic extended-hours history (a later inferior result never replaces a better series)[2m > [22m[2mkeeps the manual Bars pin authoritative through later async re-seed phases
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST 1m -> 960
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmonotonic extended-hours history (a later inferior result never replaces a better series)[2m > [22m[2mkeeps the manual Bars pin authoritative through later async re-seed phases
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST D -> 0
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmonotonic extended-hours history (a later inferior result never replaces a better series)[2m > [22m[2mkeeps the manual Bars pin authoritative through later async re-seed phases
+[22m[39m[PaperParty QA] [boundary-7.seed] TEST fetched(1m=960 D=0 day=no) stored(1m=400 D=0) errors=false
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmonotonic extended-hours history (a later inferior result never replaces a better series)[2m > [22m[2mkeeps the manual Bars pin authoritative through later async re-seed phases
+[22m[39m[PaperParty QA] [boundary-3/3.historical_dispatch] TEST 1m limit=800 -> MANUAL Pinned-M
+
+[90mstdout[2m | src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22m[2mmonotonic extended-hours history (a later inferior result never replaces a better series)[2m > [22m[2mkeeps the manual Bars pin authoritative through later async re-seed phases
+[22m[39m[PaperParty QA] [boundary-3.manager_received] TEST 1m -> 960
+
+ [31m❯[39m src/market-data/__tests__/HistoricalFastSeed.test.ts [2m([22m[2m8 tests[22m[2m | [22m[31m8 failed[39m[2m)[22m[33m 5357[2mms[22m[39m
+   [31m❯[39m fast seed phase (concurrent, patience-capped) [2m(1)[22m
+[31m     [31m×[31m a slow provider never blocks the paint of a healthy competitor[39m[33m 1681[2mms[22m[39m
+   [31m❯[39m manual Bars pin (Webull-style history-only provider) [2m(3)[22m
+[31m     [31m×[31m routes historical bars to a history-only provider on demand[39m[33m 865[2mms[22m[39m
+[31m     [31m×[31m a manual pin that returns NO bars stays honestly empty (no silent fallback)[39m[33m 495[2mms[22m[39m
+[31m     [31m×[31m a manual pin whose 1m request FAILS surfaces the error (no silent fallback)[39m[33m 462[2mms[22m[39m
+   [31m❯[39m async deep backfill (fire-and-forget upgrade) [2m(2)[22m
+[31m     [31m×[31m deep-fills the 10-trading-day window and source-replaces a shallow fast paint[39m[33m 540[2mms[22m[39m
+[31m     [31m×[31m re-seeds within the TTL never re-deep and borrow the fresh cache instead of re-requesting[39m[33m 419[2mms[22m[39m
+   [31m❯[39m monotonic extended-hours history (a later inferior result never replaces a better series) [2m(2)[22m
+[31m     [31m×[31m keeps the complete deep series when later fast AND deep winners are worse (disappearing-history regression)[39m[33m 456[2mms[22m[39m
+[31m     [31m×[31m keeps the manual Bars pin authoritative through later async re-seed phases[39m[33m 434[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 24 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/market-data/__tests__/DailyCurrentDayCandle.test.ts[2m > [22mmanager wiring — display-only, strategy truth intact[2m > [22mserves the derived premarket candle to the DAILY chart only
+[31m[1mTypeError[22m: manager.getDailyChartSeries is not a function[39m
+[36m [2m❯[22m src/market-data/__tests__/DailyCurrentDayCandle.test.ts:[2m211:27[22m[39m
+    [90m209|[39m     const { manager, prev, today } = await seededManager();
+    [90m210|[39m     const now = et(8, 45);
+    [90m211|[39m     const chart = manager.getDailyChartSeries('AAPL', now);
+    [90m   |[39m                           [31m^[39m
+    [90m212|[39m     expect(chart.some((b) => b.intradayDerived)).toBe(true);
+    [90m213|[39m     const todayBars = chart.filter((b) => etDayKey(b.timestamp) === '2…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/24]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/market-data/__tests__/DailyCurrentDayCandle.test.ts[2m > [22mmanager wiring — display-only, strategy truth intact[2m > [22mtransitions at 09:30 — regular session serves the provider's normal daily bars
+[31m[1mTypeError[22m: manager.getDailyChartSeries is not a function[39m
+[36m [2m❯[22m src/market-data/__tests__/DailyCurrentDayCandle.test.ts:[2m228:27[22m[39m
+    [90m226|[39m   it('transitions at 09:30 — regular session serves the provider\'s no…
+    [90m227|[39m     const { manager, today } = await seededManager();
+    [90m228|[39m     const chart = manager.getDailyChartSeries('AAPL', et(9, 31));
+    [90m   |[39m                           [31m^[39m
+    [90m229|[39m     expect(chart.some((b) => b.intradayDerived)).toBe(false);
+    [90m230|[39m     expect(chart).toContain(today); // normal current-day Daily candle…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/24]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/market-data/__tests__/HistoricalBarsRouting.test.ts[2m > [22mcoverage-aware Bars AUTO routing[2m > [22mfalls back to fuller extended history, aligns live bars to its source, and records usable coverage
+[31m[1mTypeError[22m: manager.getHistoricalCoverage is not a function[39m
+[36m [2m❯[22m src/market-data/__tests__/HistoricalBarsRouting.test.ts:[2m57:30[22m[39m
+    [90m 55|[39m     await manager.watchSymbol('TEST');
+    [90m 56|[39m
+    [90m 57|[39m     const coverage = manager.getHistoricalCoverage('TEST');
+    [90m   |[39m                              [31m^[39m
+    [90m 58|[39m     expect(coverage?.provider).toBe('Extended-feed');
+    [90m 59|[39m     expect(coverage?.complete).toBe(true);
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/24]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/market-data/__tests__/HistoricalBarsRouting.test.ts[2m > [22mcoverage-aware Bars AUTO routing[2m > [22mmanual Moomoo history reaches the exact manager series used as chart input with PRE and ATH intact
+[31m[1mAssertionError[22m: expected [ { symbol: 'TEST', …(8) }, …(399) ] to have a length of 9600 but got 400[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 9600[39m
+[31m+ 400[39m
+
+[36m [2m❯[22m src/market-data/__tests__/HistoricalBarsRouting.test.ts:[2m105:24[22m[39m
+    [90m103|[39m
+    [90m104|[39m     const chartInput = manager.getBarSeries('TEST', '1m');
+    [90m105|[39m     expect(chartInput).toHaveLength(9_600);
+    [90m   |[39m                        [31m^[39m
+    [90m106|[39m     expect(chartInput.every((bar) => bar.source === 'Moomoo/OpenD')).t…
+    [90m107|[39m     expect(chartInput.some((bar) => bar.timestamp === etWallToMs(2026,…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/24]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/market-data/__tests__/HistoricalBarsRouting.test.ts[2m > [22mcoverage-aware Bars AUTO routing[2m > [22mdoes NOT call a date with a few stray extended bars "covered" (density honesty)
+[31m[1mTypeError[22m: manager.getHistoricalCoverage is not a function[39m
+[36m [2m❯[22m src/market-data/__tests__/HistoricalBarsRouting.test.ts:[2m125:30[22m[39m
+    [90m123|[39m     await manager.watchSymbol('TEST');
+    [90m124|[39m
+    [90m125|[39m     const coverage = manager.getHistoricalCoverage('TEST');
+    [90m   |[39m                              [31m^[39m
+    [90m126|[39m     // The sparse feed HAS raw PM/AH bars on every day but ZERO densit…
+    [90m127|[39m     // days — it loses to the provider whose extended coverage is real.
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/24]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22mfast seed phase (concurrent, patience-capped)[2m > [22ma slow provider never blocks the paint of a healthy competitor
+[31m[1mAssertionError[22m: expected 1510 to be less than 500[39m
+[36m [2m❯[22m src/market-data/__tests__/HistoricalFastSeed.test.ts:[2m194:21[22m[39m
+    [90m192|[39m
+    [90m193|[39m     // The slow probe alone takes 1500ms — the chart must paint way be…
+    [90m194|[39m     expect(elapsed).toBeLessThan(500);
+    [90m   |[39m                     [31m^[39m
+    [90m195|[39m     expect(manager.getHistoricalCoverage(SYM)?.provider).toBe('Fast-fe…
+    [90m196|[39m     const series = manager.getBarSeries(SYM, '1m');
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/24]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22mmanual Bars pin (Webull-style history-only provider)[2m > [22mroutes historical bars to a history-only provider on demand
+[31m[1mTypeError[22m: manager.getHistoricalCoverage is not a function[39m
+[36m [2m❯[22m src/market-data/__tests__/HistoricalFastSeed.test.ts:[2m218:20[22m[39m
+    [90m216|[39m     await manager.setBarsOverride('Webull');
+    [90m217|[39m
+    [90m218|[39m     expect(manager.getHistoricalCoverage(SYM)?.provider).toBe('Webull'…
+    [90m   |[39m                    [31m^[39m
+    [90m219|[39m     expect(manager.getSupplyStatus(SYM).find((item) => item.capability…
+    [90m220|[39m       .toBe('Webull');
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/24]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22mmanual Bars pin (Webull-style history-only provider)[2m > [22ma manual pin that returns NO bars stays honestly empty (no silent fallback)
+[31m[1mTypeError[22m: manager.getHistoricalCoverage is not a function[39m
+[36m [2m❯[22m src/market-data/__tests__/HistoricalFastSeed.test.ts:[2m241:20[22m[39m
+    [90m239|[39m     await manager.setBarsOverride('Empty');
+    [90m240|[39m
+    [90m241|[39m     expect(manager.getHistoricalCoverage(SYM)?.provider).toBe('Empty');
+    [90m   |[39m                    [31m^[39m
+    [90m242|[39m     expect(manager.getBarSeries(SYM, '1m')).toHaveLength(0);
+    [90m243|[39m     // The richer competitor must NOT have been silently substituted f…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/24]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22mmanual Bars pin (Webull-style history-only provider)[2m > [22ma manual pin whose 1m request FAILS surfaces the error (no silent fallback)
+[31m[1mTypeError[22m: manager.getHistoricalCoverage is not a function[39m
+[36m [2m❯[22m src/market-data/__tests__/HistoricalFastSeed.test.ts:[2m262:30[22m[39m
+    [90m260|[39m     await manager.setBarsOverride('Broken');
+    [90m261|[39m
+    [90m262|[39m     const coverage = manager.getHistoricalCoverage(SYM);
+    [90m   |[39m                              [31m^[39m
+    [90m263|[39m     expect(coverage?.provider).toBe('ERROR');
+    [90m264|[39m     expect(coverage?.attemptErrors.join(' ')).toContain('boom');
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/24]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22masync deep backfill (fire-and-forget upgrade)[2m > [22mdeep-fills the 10-trading-day window and source-replaces a shallow fast paint
+[31m[1mTypeError[22m: manager.getHistoricalCoverage is not a function[39m
+[36m [2m❯[22m src/market-data/__tests__/HistoricalFastSeed.test.ts:[2m292:22[22m[39m
+    [90m290|[39m
+    [90m291|[39m       await manager.watchSymbol(SYM);
+    [90m292|[39m       expect(manager.getHistoricalCoverage(SYM)?.provider).toBe('Shall…
+    [90m   |[39m                      [31m^[39m
+    [90m293|[39m
+    [90m294|[39m       // Let the fire-and-forget deep backfill settle (pure-microtask …
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/24]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22masync deep backfill (fire-and-forget upgrade)[2m > [22mre-seeds within the TTL never re-deep and borrow the fresh cache instead of re-requesting
+[31m[1mTypeError[22m: manager.getHistoricalCoverage is not a function[39m
+[36m [2m❯[22m src/market-data/__tests__/HistoricalFastSeed.test.ts:[2m328:30[22m[39m
+    [90m326|[39m
+    [90m327|[39m       await manager.watchSymbol(SYM);
+    [90m328|[39m       let coverage = manager.getHistoricalCoverage(SYM);
+    [90m   |[39m                              [31m^[39m
+    [90m329|[39m       for (let i = 0; i < 100 && coverage?.provider !== 'Deep-feed'; i…
+    [90m330|[39m         await flush();
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/24]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22mmonotonic extended-hours history (a later inferior result never replaces a better series)[2m > [22mkeeps the complete deep series when later fast AND deep winners are worse (disappearing-history regression)
+[31m[1mTypeError[22m: manager.getHistoricalCoverage is not a function[39m
+[36m [2m❯[22m src/market-data/__tests__/HistoricalFastSeed.test.ts:[2m403:30[22m[39m
+    [90m401|[39m       // Fast phase paints the recent provider; the FIRST deep phase l…
+    [90m402|[39m       // to the complete provider (the monotonic gate must still ALLOW…
+    [90m403|[39m       let coverage = manager.getHistoricalCoverage(SYM);
+    [90m   |[39m                              [31m^[39m
+    [90m404|[39m       for (let i = 0; i < 100 && coverage?.provider !== 'Full-947'; i …
+    [90m405|[39m         await flush();
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/24]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/market-data/__tests__/HistoricalFastSeed.test.ts[2m > [22mmonotonic extended-hours history (a later inferior result never replaces a better series)[2m > [22mkeeps the manual Bars pin authoritative through later async re-seed phases
+[31m[1mTypeError[22m: manager.getHistoricalCoverage is not a function[39m
+[36m [2m❯[22m src/market-data/__tests__/HistoricalFastSeed.test.ts:[2m462:22[22m[39m
+    [90m460|[39m       expect(series.length).toBeGreaterThan(0);
+    [90m461|[39m       expect(series.every((bar) => bar.source === 'Pinned-M')).toBe(tr…
+    [90m462|[39m       expect(manager.getHistoricalCoverage(SYM)?.provider).toBe('Pinne…
+    [90m   |[39m                      [31m^[39m
+    [90m463|[39m       expect(richerProbes()).toBe(richerProbesAtPin);
+    [90m464|[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/24]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/market-data/__tests__/SelfHealing.test.ts[2m > [22mM7 provider-health honesty (RECONNECTING / STALE / CONNECTED)[2m > [22ma provider mid-recovery reads RECONNECTING and fills recovering[] truthfully
+[31m[1mAssertionError[22m: expected undefined to deeply equal [][39m
+
+[32m- Expected:[39m
+[]
+
+[31m+ Received:[39m
+undefined
+
+[36m [2m❯[22m src/market-data/__tests__/SelfHealing.test.ts:[2m39:52[22m[39m
+    [90m 37|[39m   it('a provider mid-recovery reads RECONNECTING and fills recovering[…
+    [90m 38|[39m     const { manager } = newManager(new FakeProvider('FakeFeed', []));
+    [90m 39|[39m     expect(manager.getProviderHealth().recovering).toEqual([]);
+    [90m   |[39m                                                    [31m^[39m
+    [90m 40|[39m
+    [90m 41|[39m     const recovery = manager.recoverProvider('FakeFeed');
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/24]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/market-data/__tests__/SelfHealing.test.ts[2m > [22mM7 provider-health honesty (RECONNECTING / STALE / CONNECTED)[2m > [22ma connected feed gone quiet on a LIVE session reads STALE (capability-aware)
+[31m[1mAssertionError[22m: expected 'CONNECTED' to be 'STALE' // Object.is equality[39m
+
+Expected: [32m"STALE"[39m
+Received: [31m"CONNECTED"[39m
+
+[36m [2m❯[22m src/market-data/__tests__/SelfHealing.test.ts:[2m66:43[22m[39m
+    [90m 64|[39m     vi.setSystemTime(Date.now() + 15_000);
+    [90m 65|[39m     const stale = manager.getProviderHealth();
+    [90m 66|[39m     expect(stale.providers[0].connection).toBe('STALE');
+    [90m   |[39m                                           [31m^[39m
+    [90m 67|[39m     const quotes = stale.providers[0].capabilities.find((c) => c.capab…
+    [90m 68|[39m     expect(quotes?.state).toBe('STALE');
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/24]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/market-data/__tests__/SelfHealing.test.ts[2m > [22mM7 automatic stale-session recovery (AUTO beat + hysteresis)[2m > [22mAUTO recovers a stale-but-connected provider during a LIVE session, at most once per cooldown
+[31m[1mAssertionError[22m: expected +0 to be 1 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 1[39m
+[31m+ 0[39m
+
+[36m [2m❯[22m src/market-data/__tests__/SelfHealing.test.ts:[2m93:41[22m[39m
+    [90m 91|[39m     // live session is in progress → exactly ONE automatic recovery.
+    [90m 92|[39m     await vi.advanceTimersByTimeAsync(30_000);
+    [90m 93|[39m     expect(fake.recoverConnectionCount).toBe(1);
+    [90m   |[39m                                         [31m^[39m
+    [90m 94|[39m     // Desired subscriptions re-asserted by the provider after the hea…
+    [90m 95|[39m     expect(fake.subscribeQuotesCount.get('AAPL') ?? 0).toBeGreaterThan…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/24]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/market-data/__tests__/SelfHealing.test.ts[2m > [22mM7 manual per-provider [RETRY][2m > [22mis single-flight: concurrent recovery calls coalesce onto ONE attempt
+[31m[1mTypeError[22m: manager.recoverProvider is not a function[39m
+[36m [2m❯[22m src/market-data/__tests__/SelfHealing.test.ts:[2m130:15[22m[39m
+    [90m128|[39m
+    [90m129|[39m     const results = await Promise.all([
+    [90m130|[39m       manager.recoverProvider('FakeFeed'),
+    [90m   |[39m               [31m^[39m
+    [90m131|[39m       manager.recoverProvider('FakeFeed'),
+    [90m132|[39m       manager.recoverProvider('FakeFeed'),
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/24]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/market-data/__tests__/SelfHealing.test.ts[2m > [22mM7 manual per-provider [RETRY][2m > [22mreports honest failures: unknown provider and thrown recovery
+[31m[1mTypeError[22m: manager.recoverProvider is not a function[39m
+[36m [2m❯[22m src/market-data/__tests__/SelfHealing.test.ts:[2m142:35[22m[39m
+    [90m140|[39m   it('reports honest failures: unknown provider and thrown recovery', …
+    [90m141|[39m     const { manager, providers } = newManager(new FakeProvider('FakeFe…
+    [90m142|[39m     const unknown = await manager.recoverProvider('NoSuchProvider');
+    [90m   |[39m                                   [31m^[39m
+    [90m143|[39m     expect(unknown).toEqual({
+    [90m144|[39m       name: 'NoSuchProvider',
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/24]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/market-data/__tests__/SelfHealing.test.ts[2m > [22mM7 RECONNECT ALL DATA[2m > [22mrecovers every provider in parallel — an independent failure never blocks the others
+[31m[1mTypeError[22m: manager.reconnectAll is not a function[39m
+[36m [2m❯[22m src/market-data/__tests__/SelfHealing.test.ts:[2m164:34[22m[39m
+    [90m162|[39m
+    [90m163|[39m     beta.recoverFails = true;
+    [90m164|[39m     const report = await manager.reconnectAll();
+    [90m   |[39m                                  [31m^[39m
+    [90m165|[39m
+    [90m166|[39m     expect(alpha.recoverConnectionCount).toBe(1);
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[19/24]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/market-data/__tests__/SelfHealing.test.ts[2m > [22mM7 RECONNECT ALL DATA[2m > [22mis single-flight; recoveringAll stays honest while the action runs
+[31m[1mTypeError[22m: manager.reconnectAll is not a function[39m
+[36m [2m❯[22m src/market-data/__tests__/SelfHealing.test.ts:[2m289:27[22m[39m
+    [90m287|[39m     const { manager } = newManager(alpha);
+    [90m288|[39m
+    [90m289|[39m     const first = manager.reconnectAll();
+    [90m   |[39m                           [31m^[39m
+    [90m290|[39m     expect(manager.getProviderHealth().recoveringAll).toBe(true);
+    [90m291|[39m     const second = manager.reconnectAll();
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[20/24]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/market-data/__tests__/SelfHealing.test.ts[2m > [22mM7 RECONNECT ALL DATA[2m > [22mrestores subscriptions and KEEPS cached bars visible across an outage
+[31m[1mTypeError[22m: manager.reconnectAll is not a function[39m
+[36m [2m❯[22m src/market-data/__tests__/SelfHealing.test.ts:[2m313:19[22m[39m
+    [90m311|[39m     expect(manager.getSupplyStatus('AAPL').every((item) => !item.conne…
+    [90m312|[39m
+    [90m313|[39m     await manager.reconnectAll(); // heals + re-seeds; NO supplier-dat…
+    [90m   |[39m                   [31m^[39m
+    [90m314|[39m
+    [90m315|[39m     expect(fake.recoverConnectionCount).toBe(1);
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[21/24]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/market-data/__tests__/SelfHealing.test.ts[2m > [22mM7 hung backfill → bounded ERROR, never permanent LOADING[2m > [22mresolves a never-returning historical request with a timeout and a capability ERROR
+[31m[1mError[22m: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".[39m
+[36m [2m❯[22m src/market-data/__tests__/SelfHealing.test.ts:[2m391:3[22m[39m
+    [90m389|[39m
+    [90m390|[39m describe('M7 hung backfill → bounded ERROR, never permanent LOADING', …
+    [90m391|[39m   it('resolves a never-returning historical request with a timeout and…
+    [90m   |[39m   [31m^[39m
+    [90m392|[39m     vi.useFakeTimers();
+    [90m393|[39m     const fake = new FakeProvider('FakeFeed', [makeBar('AAPL', '1m', 1…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22/24]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/market-data/__tests__/SelfHealing.test.ts[2m > [22mM7 network restoration[2m > [22moffline marks networkOffline; the online event recovers every provider
+[31m[1mAssertionError[22m: expected undefined to be false // Object.is equality[39m
+
+[32m- Expected:[39m
+false
+
+[31m+ Received:[39m
+undefined
+
+[36m [2m❯[22m src/market-data/__tests__/SelfHealing.test.ts:[2m434:56[22m[39m
+    [90m432|[39m     const alpha = new FakeProvider('Alpha', []);
+    [90m433|[39m     const { manager } = newManager(alpha);
+    [90m434|[39m     expect(manager.getProviderHealth().networkOffline).toBe(false);
+    [90m   |[39m                                                        [31m^[39m
+    [90m435|[39m
+    [90m436|[39m     listeners.get('offline')!();
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[23/24]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/market-data/__tests__/SelfHealing.test.ts[2m > [22mM7 network restoration[2m > [22mdestroy() unbinds the network listeners (no leaked handlers)
+[31m[1mAssertionError[22m: expected false to be true // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- true[39m
+[31m+ false[39m
+
+[36m [2m❯[22m src/market-data/__tests__/SelfHealing.test.ts:[2m458:38[22m[39m
+    [90m456|[39m     };
+    [90m457|[39m     const { manager } = newManager(new FakeProvider('Alpha', []));
+    [90m458|[39m     expect(listeners.has('offline')).toBe(true);
+    [90m   |[39m                                      [31m^[39m
+    [90m459|[39m     expect(listeners.has('online')).toBe(true);
+    [90m460|[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[24/24]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m4 failed[39m[22m[2m | [22m[1m[32m18 passed[39m[22m[90m (22)[39m
+[2m      Tests [22m [1m[31m24 failed[39m[22m[2m | [22m[1m[32m202 passed[39m[22m[90m (226)[39m
+[2m   Start at [22m 19:31:57
+[2m   Duration [22m 6.64s[2m (tests 67%, transform 23%, import 8%, worker 1%)[22m
+
+[2m    Isolate [22m [33m22 workers spawned[39m[2m · ~605ms startup each (spawn + environment, per file)[22m
+[2m            [22m [2mat least ~605ms faster with [22m[33misolate: false[39m[2m — reuses workers across files instead of one per file[22m
+

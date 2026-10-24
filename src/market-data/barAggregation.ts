@@ -98,6 +98,9 @@ export function aggregateToTimeframe(
       low,
       close,
       volume,
+      ...(bars.every((bar) => bar.source === bars[0].source) && bars[0].source
+        ? { source: bars[0].source }
+        : {}),
       // vwap is intentionally undefined: see header honesty rules.
       tradeCount: allHaveTradeCount ? tradeCount : undefined,
     });

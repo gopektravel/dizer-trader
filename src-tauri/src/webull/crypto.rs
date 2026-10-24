@@ -1,12 +1,9 @@
 // Paper Party — Webull OpenAPI signing primitives.
 //
-// Webull authenticates every request with HMAC-SHA1 over a canonical string, keyed by
-// `<app_secret>&`. The canonical string is URL-encoded before hashing. This module keeps
-// the exact `sign()`/canonicalization shape from the repo (which passes Webull's
-// published signature vector) but uses the established RustCrypto crates (`sha1`, `hmac`,
-// `md-5`, `base64`) for the primitives instead of hand-rolled SHA-1/HMAC/MD5/base64. The
-// authoritative published worked example must keep passing byte-for-byte; it is verified
-// before any change and used as the regression gate for every OpenAPI auth change.
+// Current Webull OpenAPI authentication uses HMAC-SHA256 over a URL-encoded canonical
+// string, keyed by `<app_secret>&`. JSON bodies contribute an uppercase SHA-256 digest.
+// These details match Webull's maintained official SDK (the previous HMAC-SHA1/MD5
+// scheme is retired and receives HTTP 401 from current endpoints).
 //
 // Reference: https://developer.webull.com/apis/docs/authentication/signature
 
@@ -14,9 +11,9 @@ use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use base64::Engine as _;
 use hmac::{Hmac, KeyInit, Mac};
 use md5::{Digest as _, Md5};
-use sha1::Sha1;
+use sha2::Sha256;
 
-type HmacSha1 = Hmac<Sha1>;
+type HmacSha256 = Hmac<Sha256>;
 
 /// Standard base64 (RFC 4648, `+/` alphabet, `=` padding).
 pub fn base64_encode(data: &[u8]) -> String {
@@ -50,12 +47,18 @@ pub fn md5_hex_upper(data: &[u8]) -> String {
     out
 }
 
-/// RFC 2104 HMAC-SHA1, keyed over bytes (the `&` suffix is supplied by the caller).
-pub fn hmac_sha1(key: &[u8], message: &[u8]) -> [u8; 20] {
-    let mut mac = HmacSha1::new_from_slice(key).expect("HMAC accepts keys of any size");
+/// Uppercase-hex SHA-256 — current Webull body canonicalization.
+pub fn sha256_hex_upper(data: &[u8]) -> String {
+    use sha2::Digest as _;
+    Sha256::digest(data).iter().map(|byte| format!("{:02X}", byte)).collect()
+}
+
+/// RFC 2104 HMAC-SHA256, keyed over bytes (the `&` suffix is supplied by the caller).
+pub fn hmac_sha256(key: &[u8], message: &[u8]) -> [u8; 32] {
+    let mut mac = HmacSha256::new_from_slice(key).expect("HMAC accepts keys of any size");
     mac.update(message);
     let result = mac.finalize().into_bytes();
-    let mut out = [0u8; 20];
+    let mut out = [0u8; 32];
     out.copy_from_slice(&result);
     out
 }
@@ -78,7 +81,7 @@ pub fn sign(
     let mut params: Vec<(String, String)> = query.to_vec();
     params.push(("x-app-key".to_string(), app_key.to_string()));
     params.push(("x-timestamp".to_string(), timestamp.to_string()));
-    params.push(("x-signature-algorithm".to_string(), "HMAC-SHA1".to_string()));
+    params.push(("x-signature-algorithm".to_string(), "HMAC-SHA256".to_string()));
     params.push(("x-signature-version".to_string(), "1.0".to_string()));
     params.push(("x-signature-nonce".to_string(), nonce.to_string()));
     params.push(("host".to_string(), host.to_string()));
@@ -91,12 +94,12 @@ pub fn sign(
         .join("&");
 
     let str3 = match body {
-        Some(b) if !b.is_empty() => format!("{}&{}&{}", path, str1, md5_hex_upper(b.as_bytes())),
+        Some(b) if !b.is_empty() => format!("{}&{}&{}", path, str1, sha256_hex_upper(b.as_bytes())),
         _ => format!("{}&{}", path, str1),
     };
 
     let encoded = percent_encode(&str3);
-    let signature = hmac_sha1(format!("{}&", app_secret).as_bytes(), encoded.as_bytes());
+    let signature = hmac_sha256(format!("{}&", app_secret).as_bytes(), encoded.as_bytes());
     base64_encode(&signature)
 }
 
@@ -122,20 +125,18 @@ mod tests {
     }
 
     #[test]
-    fn sha1_matches_rfc3174_abc() {
-        let digest = {
-            use sha1::Digest as _;
-            Sha1::digest(b"abc")
-        };
-        let hex = digest.iter().map(|b| format!("{:02x}", b)).collect::<String>();
-        assert_eq!(hex, "a9993e364706816aba3e25717850c26c9cd0d89d");
+    fn sha256_matches_fips_180_4_abc() {
+        assert_eq!(
+            sha256_hex_upper(b"abc"),
+            "BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD"
+        );
     }
 
     #[test]
-    fn hmac_sha1_matches_rfc2202_case2() {
-        let mac = hmac_sha1(b"Jefe", b"what do ya want for nothing?");
+    fn hmac_sha256_matches_rfc4231_case2() {
+        let mac = hmac_sha256(b"Jefe", b"what do ya want for nothing?");
         let hex = mac.iter().map(|b| format!("{:02x}", b)).collect::<String>();
-        assert_eq!(hex, "effcdf6ae5eb2fa2d27416d5f184df9c259a7c79");
+        assert_eq!(hex, "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843");
     }
 
     #[test]
@@ -151,7 +152,7 @@ mod tests {
     }
 
     #[test]
-    fn webull_published_signature_vector() {
+    fn current_webull_sha256_signature_vector() {
         let signature = sign(
             "/trade/place_order",
             &[
@@ -167,6 +168,6 @@ mod tests {
             "2022-01-04T03:55:31Z",
             "48ef5afed43d4d91ae514aaeafbc29ba",
         );
-        assert_eq!(signature, "kvlS6opdZDhEBo5jq40nHYXaLvM=");
+        assert_eq!(signature, "WmKFpDtQMSUhCYjmgA66EX5dQo+pS4qOwu3Kl0tb6KU=");
     }
 }

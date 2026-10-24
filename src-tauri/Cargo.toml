@@ -1,10 +1,10 @@
 [package]
-name = "paper-party"
-version = "0.1.0"
-description = "Paper Party Day Trading Terminal"
-authors = ["Paper Party Team"]
+name = "dizer-trader"
+version = "0.1.12"
+description = "Dizer Trader Day Trading Terminal"
+authors = ["Dizer Trader Team"]
 edition = "2021"
-default-run = "paper-party"
+default-run = "dizer-trader"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
@@ -21,6 +21,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 reqwest = { version = "0.12", features = ["json", "gzip"] }
@@ -35,6 +36,7 @@ base64 = "0.21"
 hmac = "0.13"
 md-5 = "0.11"
 sha1 = "0.11"
+sha2 = "0.11"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
@@ -44,3 +46,5 @@ lto = true
 opt-level = 3
 panic = "abort"
 strip = true
+
+
