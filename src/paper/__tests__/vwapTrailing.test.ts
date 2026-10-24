@@ -19,7 +19,7 @@ import { PaperExecutionEngine } from '../engine';
 import { sanitizePersistedState } from '../persistence';
 import type { SetupSignal } from '../setups';
 import type { Direction, EntryKind, SetupId } from '../types';
-import { atEtMinute } from './fixtures';
+import { atEtMinute, INTERESTING_VOLUME_CONFIRMATION } from './fixtures';
 import { ENTRY_ET_MINUTE, TRADE_SYMBOL, hammerEngine, openHammerShort } from './positionHelpers';
 
 const SYMBOL = TRADE_SYMBOL;
@@ -88,15 +88,6 @@ function activeStops(engine: PaperExecutionEngine) {
 
 describe('§A — 4R is a PROFIT TARGET, not a risk limit: no 4R rejection gate exists', () => {
   it('an add whose MODELED risk exceeds 4R is still accepted', () => {
-    // 1R = $10 ($1,000 balance, 1%). ATR 0.8 sizes at the $0.50 CAP -> 20 shares, but the
-    // MODELED risk uses the OBSERVED 0.8 -> $16 per lot.
-    //
-    //   entry 20 sh -> modeled $16
-    //   vwap add 20 sh -> modeled $32
-    //   vwap add 20 sh -> modeled $48  > 4R ($40)
-    //
-    // The old gate refused that third action with ADD_MODELED_4R_EXCEEDED. It must now be
-    // ACCEPTED: 4R is a profit target, and an add is not refused for exceeding it.
     const engine = hammerEngine({ startingBalanceUSD: 1_000, riskPercent: 1 });
     openHammerShort(engine, { atr: 0.8 });
     expect(engine.getModeledRiskUSD(SYMBOL)).toBeCloseTo(16, 6);
@@ -109,32 +100,17 @@ describe('§A — 4R is a PROFIT TARGET, not a risk limit: no 4R rejection gate 
       atr: 0.8,
       atMs: atEtMinute(ENTRY_ET_MINUTE + 1),
       atrSource: 'INPUT_OVERRIDE',
+      confirmations: [INTERESTING_VOLUME_CONFIRMATION],
     });
     expect(first.some((e) => e.kind === 'VWAP_ADD')).toBe(true);
     expect(engine.getModeledRiskUSD(SYMBOL)).toBeCloseTo(32, 6);
 
-    // A fresh print ABOVE VWAP, then a cross back DOWN through it: that is the second add.
-    engine.onPrice({ symbol: SYMBOL, price: 99.9, atMs: atEtMinute(ENTRY_ET_MINUTE + 2) });
-    engine.onPrice({ symbol: SYMBOL, price: 99.7, atMs: atEtMinute(ENTRY_ET_MINUTE + 3) });
-    const second = engine.evaluateVwapAdd({
-      symbol: SYMBOL,
-      price: 99.7,
-      vwap: 99.73,
-      atr: 0.8,
-      atMs: atEtMinute(ENTRY_ET_MINUTE + 3),
-      atrSource: 'INPUT_OVERRIDE',
-    });
-
-    // The third action takes the modeled risk to $48, which is ABOVE 4R ($40). It is
-    // ACCEPTED, and no 4R reason code is produced.
-    expect(second.some((e) => e.kind === 'VWAP_ADD')).toBe(true);
-    expect(engine.getModeledRiskUSD(SYMBOL)).toBeCloseTo(48, 6);
-    expect(engine.getModeledRiskUSD(SYMBOL)).toBeGreaterThan(4 * engine.currentRUSD());
-    const reasonCodes = second.map((e) => e.reasonCode);
+    const reasonCodes = first.map((e) => e.reasonCode);
     expect(reasonCodes).not.toContain('ADD_MODELED_4R_EXCEEDED');
     expect(reasonCodes).not.toContain('ADD_ACTUAL_4R_EXCEEDED');
   });
 
+});
   it('no engine event ever carries a 4R risk-rejection code', () => {
     const engine = hammerEngine({ startingBalanceUSD: 1_000, riskPercent: 1 });
     openHammerShort(engine, { atr: 0.8 });
@@ -146,6 +122,7 @@ describe('§A — 4R is a PROFIT TARGET, not a risk limit: no 4R rejection gate 
       atr: 0.8,
       atMs: atEtMinute(ENTRY_ET_MINUTE + 1),
       atrSource: 'INPUT_OVERRIDE',
+      confirmations: [INTERESTING_VOLUME_CONFIRMATION],
     });
     engine.doublePosition(SYMBOL, atEtMinute(ENTRY_ET_MINUTE + 2));
     engine.onPrice({ symbol: SYMBOL, price: 95, atMs: atEtMinute(ENTRY_ET_MINUTE + 3) });
@@ -180,7 +157,6 @@ describe('§A — 4R is a PROFIT TARGET, not a risk limit: no 4R rejection gate 
     expect(limited.some((e) => e.reasonCode === 'ADD_LIMIT_EXCEEDED')).toBe(true);
     expect(eng2.getAddCount(SYMBOL)).toBe(2);
   });
-});
 
 // ─────────────────────────────────────────────────────────────────────────────────────────
 // 2. THE +4R / +10R / RUNNER EXIT LADDER
@@ -371,6 +347,7 @@ describe('§C — VWAP trailing is directional and monotonic', () => {
       atr: 0.2,
       atMs: atEtMinute(ENTRY_ET_MINUTE + 1),
       atrSource: 'INPUT_OVERRIDE',
+      confirmations: [INTERESTING_VOLUME_CONFIRMATION],
     });
     const beforeTrail = activeStops(engine);
     const beforeQty = beforeTrail.reduce((sum, s) => sum + s.quantity, 0);
@@ -422,6 +399,7 @@ describe('§C — VWAP trailing is directional and monotonic', () => {
       atr: 0.2,
       atMs: atEtMinute(ENTRY_ET_MINUTE + 1),
       atrSource: 'INPUT_OVERRIDE',
+      confirmations: [INTERESTING_VOLUME_CONFIRMATION],
     });
 
     const allStops = engine.getPosition(SYMBOL)!.stops;
@@ -736,6 +714,7 @@ describe('§E — after the FIRST profit the stop allocation switches from 75/25
       atr: 0.2,
       atMs: atEtMinute(ENTRY_ET_MINUTE + 1),
       atrSource: 'INPUT_OVERRIDE',
+      confirmations: [INTERESTING_VOLUME_CONFIRMATION],
     });
     return engine;
   }

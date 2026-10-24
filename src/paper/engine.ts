@@ -271,6 +271,13 @@ interface SymbolState {
    */
   addCount: number;
   /**
+   * VWAP ADD count for the current trade sequence.
+   *
+   * Counts volume-confirmed VWAP adds (entryKind = VWAP_ADD). The rule allows exactly
+   * ONE such add per sequence; a second is refused with `VWAP_ADD_LIMIT_EXCEEDED`.
+   */
+  vwapAddCount: number;
+  /**
    * Provider event timestamp of the last ACCEPTED quote for this symbol.
    * TRANSIENT: not persisted — after restart there are no quotes yet.
    */
@@ -414,6 +421,10 @@ export interface PersistedSymbol {
    * Add count for the current trade sequence. OPTIONAL for backward compat.
    */
   readonly addCount?: number;
+  /**
+   * VWAP add count for the current trade sequence. OPTIONAL for backward compat.
+   */
+  readonly vwapAddCount?: number;
 }
 
 /** Bump when the persisted shape changes in a way a loader must handle. */
@@ -680,6 +691,7 @@ export class PaperExecutionEngine {
       sequenceRealizedPnl: 0,
       stoppedSinceEntry: false,
       addCount: 0,
+      vwapAddCount: 0,
       quoteStale: false,
     };
     this.symbols.set(symbol, created);
@@ -1768,6 +1780,24 @@ export class PaperExecutionEngine {
     if (!state) return [];
     if (state.direction !== 'SHORT') return [];
     if (state.vwapLegActive) return [];
+
+    // §18: exactly ONE volume-confirmed VWAP ADD per sequence.
+    // The rule applies to VWAP_ADD (not VWAP_REENTRY). If a VWAP_ADD has already
+    // been taken in this sequence, refuse any further VWAP_ADD.
+    const isReentry = state.stoppedSinceEntry;
+    if (!isReentry && state.vwapAddCount >= 1) {
+      const produced = [
+        this.record('NO_TRADE', input.symbol, input.atMs, {
+          setup: 'HAMMER',
+          direction: 'SHORT',
+          reason: `VWAP add refused: exactly one volume-confirmed VWAP ADD is allowed per sequence. This sequence already has ${state.vwapAddCount}/1.`,
+          reasonCode: 'VWAP_ADD_LIMIT_EXCEEDED',
+        }),
+      ];
+      this.bump();
+      return produced;
+    }
+
     if (!Number.isFinite(input.vwap) || !Number.isFinite(input.atr) || input.atr <= 0) return [];
     if (!Number.isFinite(input.price) || input.price <= 0) return [];
 
@@ -1776,6 +1806,26 @@ export class PaperExecutionEngine {
     // a cross and does not add.
     const crossing = state.lastPrice > input.vwap && input.price < input.vwap;
     if (!crossing) return [];
+
+    // The VWAP ADD (not REENTRY) requires a volume-confirmed break: at least one
+    // 'interesting_volume' confirmation must be present on the cross.
+    if (!isReentry) {
+      const hasVolumeConfirmation = (input.confirmations ?? []).some(
+        (c) => c.id === 'interesting_volume' && c.measured === true && c.placeholder !== true
+      );
+      if (!hasVolumeConfirmation) {
+        const produced = [
+          this.record('NO_TRADE', input.symbol, input.atMs, {
+            setup: 'HAMMER',
+            direction: 'SHORT',
+            reason: `VWAP add refused: a volume-confirmed VWAP cross requires 'interesting_volume' confirmation. None observed.`,
+            reasonCode: 'VWAP_ADD_NO_VOLUME_CONFIRMATION',
+          }),
+        ];
+        this.bump();
+        return produced;
+      }
+    }
 
     const atMs = input.atMs;
     const sizing = this.sizeFor(input.atr);
@@ -1847,6 +1897,9 @@ export class PaperExecutionEngine {
     state.lastVwapAdd = { vwap: input.vwap, atMs, eventId };
     state.stoppedSinceEntry = false;
     state.addCount += 1;
+    if (!isReentry) {
+      state.vwapAddCount += 1;
+    }
     this.reconcile(state);
 
     const oldLeg = reallocated.oldLeg;
@@ -1981,6 +2034,7 @@ export class PaperExecutionEngine {
     if (this.openQuantity(state) > 0) return;
     // A FLAT position starts a genuinely new sequence, so the add count resets with it.
     state.addCount = 0;
+    state.vwapAddCount = 0;
     state.stoppedSinceEntry = false;
     const id = state.sequenceId;
     if (!id) return;
@@ -2221,6 +2275,7 @@ export class PaperExecutionEngine {
         sequenceRealizedPnl: s.sequenceRealizedPnl,
         stoppedSinceEntry: s.stoppedSinceEntry,
         addCount: s.addCount,
+        vwapAddCount: s.vwapAddCount,
         lastVwapAdd: s.lastVwapAdd ? { ...s.lastVwapAdd } : undefined,
       })),
       hammerAttempts: [...this.hammerAttempts.values()].map((a) => ({ ...a })),
@@ -2264,6 +2319,10 @@ export class PaperExecutionEngine {
               ? Math.max(0, s.lots.length - 1)
               : 2, // conservative: legacy/unambiguous — no extra adds granted
         lastVwapAdd: s.lastVwapAdd ? { ...s.lastVwapAdd } : undefined,
+        vwapAddCount:
+          typeof s.vwapAddCount === 'number' && Number.isFinite(s.vwapAddCount)
+            ? Math.max(0, Math.trunc(s.vwapAddCount))
+            : 0, // default to zero when absent (backward compat)
         // Freshness is deliberately NOT restored: a new run has seen no quotes yet.
         quoteStale: false,
       });

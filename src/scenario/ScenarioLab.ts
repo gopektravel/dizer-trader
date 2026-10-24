@@ -34,6 +34,49 @@ import type { ExecutionEvent } from '../paper/types';
 import type { CandleBar } from '../types/marketData';
 import type { KeyLevel } from '../universe/keyLevels';
 
+/**
+ * Provisional Scenario Lab confirmation thresholds (EXPERIMENTAL).
+ *
+ * These thresholds are PROVISIONAL and labeled EXPERIMENTAL. They are not part of the
+ * approved strategy rules and may change or be removed. They provide a framework for
+ * evaluating scenarios against a configurable confirmation score.
+ *
+ * - Normal mode: threshold 25/100
+ * - Degraded mode: threshold 50/100
+ * - Four equally weighted signals (each worth 25 points max)
+ * - Configurable via ScenarioLabConfig
+ */
+export interface ScenarioLabConfirmationThresholds {
+  /** Enable the experimental confirmation threshold evaluation. */
+  readonly enabled: boolean;
+  /** Threshold score (0-100) required for a PASS in normal mode. Default: 25. */
+  readonly normalThreshold: number;
+  /** Threshold score (0-100) required for a PASS in degraded mode. Default: 50. */
+  readonly degradedThreshold: number;
+  /** Whether the current scenario run is in degraded mode. */
+  readonly isDegraded: boolean;
+  /** Weights for each of the four confirmation signals. Must sum to 100. Default: [25, 25, 25, 25]. */
+  readonly signalWeights: readonly number[];
+  /** Label to display in results indicating this is experimental. */
+  readonly experimentalLabel: string;
+}
+
+/** Default provisional confirmation thresholds (EXPERIMENTAL). */
+export const DEFAULT_SCENARIO_LAB_THRESHOLDS: ScenarioLabConfirmationThresholds = Object.freeze({
+  enabled: false,
+  normalThreshold: 25,
+  degradedThreshold: 50,
+  isDegraded: false,
+  signalWeights: [25, 25, 25, 25],
+  experimentalLabel: 'EXPERIMENTAL: Provisional confirmation thresholds — not approved strategy rules',
+} as ScenarioLabConfirmationThresholds);
+
+/** Configuration for the Scenario Lab, including provisional thresholds. */
+export interface ScenarioLabConfig {
+  /** Provisional confirmation thresholds (EXPERIMENTAL). */
+  readonly confirmationThresholds?: Partial<ScenarioLabConfirmationThresholds>;
+}
+
 /** A single scripted action inside a scenario. */
 export interface ScenarioAction {
   /** Human label shown in the step list. */
@@ -116,12 +159,21 @@ export class ScenarioRunner {
   private readonly _stepResults: StepResult[] = [];
   private playing = false;
   private playTimer: ReturnType<typeof setInterval> | null = null;
+  private readonly confirmationThresholds: ScenarioLabConfirmationThresholds;
 
-  constructor(private readonly scenario: Scenario, fixedNowMs: number) {
+  constructor(
+    private readonly scenario: Scenario,
+    fixedNowMs: number,
+    config: ScenarioLabConfig = {}
+  ) {
     const bars: CandleBar[] = [];
     const levels: KeyLevel[] = [];
     const now = () => fixedNowMs;
     const symbol = 'SPY';
+    this.confirmationThresholds = {
+      ...DEFAULT_SCENARIO_LAB_THRESHOLDS,
+      ...config.confirmationThresholds,
+    };
     this.ctx = { engine: null as unknown as PaperExecutionEngine, now, bars, levels, symbol };
     this.engine = new PaperExecutionEngine({ settings: { riskUSD: 10 }, now });
     this.ctx = { engine: this.engine, now, bars, levels, symbol };
@@ -243,6 +295,68 @@ export class ScenarioRunner {
         pass: present,
         detail: present ? 'observed' : 'MISSING',
       });
+    }
+
+
+    // Apply provisional confirmation thresholds (EXPERIMENTAL)
+    if (this.confirmationThresholds.enabled) {
+      const threshold = this.confirmationThresholds.isDegraded
+        ? this.confirmationThresholds.degradedThreshold
+        : this.confirmationThresholds.normalThreshold;
+      // Four equally weighted signals, each worth up to 25 points
+      const weights = this.confirmationThresholds.signalWeights;
+      // Map each confirmation to one of four distinct categories.
+      // Volume, RVOL, Level 2 and Time & Sales are the four categories.
+      // Multiple confirmations from the same category count as ONE signal.
+      const CATEGORY_MAP = {
+        'interesting_volume': 'Volume',
+        'rising_rvol': 'RVOL',
+        'level2_large_buyer': 'Level2',
+        'level2_large_seller': 'Level2',
+        'bullish_ts_pressure': 'TimeSales',
+        'bearish_ts_pressure': 'TimeSales',
+      };
+      // vwap_break alone is NOT volume evidence - exclude from Volume category
+      // price_rejection is a placeholder - exclude entirely
+      // Only genuine measured volume (interesting_volume) qualifies for Volume
+      // Count distinct categories from qualifying confirmations
+      const qualifyingCategories = new Set<string>();
+      for (const event of allEvents) {
+        if (event.confirmations) {
+          for (const conf of event.confirmations) {
+            if (conf.measured === true && conf.placeholder !== true) {
+              // Only genuine measured volume qualifies for Volume category.
+              // vwap_break alone is NOT volume evidence - skip it.
+              if (conf.id === 'vwap_break') { /* skip - not volume evidence */ }
+              else if (conf.id === 'price_rejection') { /* skip - placeholder */ }
+              else {
+                const category = CATEGORY_MAP[conf.id];
+                if (category) {
+                  qualifyingCategories.add(category);
+                }
+              }
+            }
+          }
+        }
+      }
+      // Score: each distinct category gets equal weight (up to 4 signals)
+      const signalCount = Math.min(qualifyingCategories.size, weights.length);
+      const score = signalCount > 0
+        ? Math.round((signalCount / weights.length) * 100)
+        : 0;
+      const pass = score >= threshold;
+      checks.push({
+        name: `confirmation threshold (${this.confirmationThresholds.isDegraded ? 'degraded' : 'normal'})`,
+        pass,
+        detail: `score ${score}/${threshold} (${qualifyingCategories.size} of ${weights.length} categories: ${[...qualifyingCategories].join(', ') || 'none'})`,
+      });
+      if (!pass && this.confirmationThresholds.experimentalLabel) {
+        checks.push({
+          name: 'experimental notice',
+          pass: true, // Notice does not fail the scenario
+          detail: this.confirmationThresholds.experimentalLabel,
+        });
+      }
     }
 
     return {

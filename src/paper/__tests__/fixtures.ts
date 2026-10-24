@@ -167,6 +167,23 @@ export const BEARISH_CONFIRMATION = confirmation('vwap_break', {
   requiredTicks: 0,
 });
 
+/** A volume confirmation for testing VWAP adds that require volume confirmation. */
+export const INTERESTING_VOLUME_CONFIRMATION = confirmation('interesting_volume', {
+  interestingVolume: true,
+  volumeRatio: 2.5,
+  churnRatio: 1.2,
+  climaxRatio: 3.0,
+  lowVolumeRatio: 0.5,
+  medianVolume: 10000,
+  volume: 25000,
+  range: 0.5,
+  status: 'OK',
+  reason: 'Volume 25000 vs median 10000 (ratio 2.50) — climax',
+  thresholdClimaxRatio: 3.0,
+  thresholdChurnRatio: 1.5,
+  thresholdWindow: 20,
+});
+
 /** The structural rejection reading — measured, but PLACEHOLDER, so it never qualifies. */
 export const PLACEHOLDER_REJECTION = confirmation(
   'price_rejection',

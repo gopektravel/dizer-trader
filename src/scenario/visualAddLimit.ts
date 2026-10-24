@@ -19,7 +19,7 @@
 import { PaperExecutionEngine } from '../paper/engine';
 import type { PaperSettings } from '../paper/engine';
 import type { ExecutionEvent, StopLeg, TickerPosition } from '../paper/types';
-import { atEtMinute, BEARISH_CONFIRMATION, hammerBars, interestingCandleMinutes } from '../paper/__tests__/fixtures';
+import { atEtMinute, BEARISH_CONFIRMATION, INTERESTING_VOLUME_CONFIRMATION, hammerBars, interestingCandleMinutes } from '../paper/__tests__/fixtures';
 import { FIRST_CANDLE, hammerLevel, LEVEL_PRICE, TRADE_SYMBOL } from '../paper/__tests__/positionHelpers';
 import type { CandleBar } from '../types/marketData';
 
@@ -338,6 +338,7 @@ function stepsFor(p: VisualParams): StepDef[] {
       run: (engine) => {
         // onPrice moves lastPrice to the double fill, then this print crosses VWAP downward.
         engine.onPrice({ symbol: SYMBOL, price: p.vwapAddPrice, atMs: vwapAt });
+        // Provide interesting_volume confirmation for the volume-confirmed VWAP add.
         return engine.evaluateVwapAdd({
           symbol: SYMBOL,
           price: p.vwapAddPrice,
@@ -345,6 +346,7 @@ function stepsFor(p: VisualParams): StepDef[] {
           atr: p.atr,
           atrSource: 'INPUT_OVERRIDE',
           atMs: vwapAt,
+          confirmations: [INTERESTING_VOLUME_CONFIRMATION],
         });
       },
     },

@@ -19,7 +19,7 @@ import { PaperExecutionEngine } from '../engine';
 import { sizeEntry } from '../sizing';
 import type { EntryKind } from '../types';
 import type { SetupSignal } from '../setups';
-import { atEtMinute } from './fixtures';
+import { atEtMinute, INTERESTING_VOLUME_CONFIRMATION } from './fixtures';
 import {
   ENTRY_ET_MINUTE,
   TRADE_SYMBOL,
@@ -213,6 +213,7 @@ describe('§6 — stops: Hammer 50/50 preserved; VWAP trailing = 1 observed ATR'
       atr: 0.8, // large ATR — the OBSERVED 0.8 is used, not the 0.50 sizing cap
       atMs: atEtMinute(ENTRY_ET_MINUTE + 1),
       atrSource: 'INPUT_OVERRIDE',
+      confirmations: [INTERESTING_VOLUME_CONFIRMATION],
     });
     const add = addEvents.find((e) => e.kind === 'VWAP_ADD')!;
     expect(add).toBeDefined();
@@ -340,6 +341,7 @@ describe('§9 — VWAP protection and §18 reconfirmation (measured behaviour)',
       atr: 0.2,
       atMs: atEtMinute(ENTRY_ET_MINUTE + 1),
       atrSource: 'INPUT_OVERRIDE',
+      confirmations: [INTERESTING_VOLUME_CONFIRMATION],
     });
     const add = addEvents.find((e) => e.kind === 'VWAP_ADD')!;
     expect(add).toBeDefined();
@@ -376,6 +378,7 @@ describe('§9 — VWAP protection and §18 reconfirmation (measured behaviour)',
       atr: 0.2,
       atMs: atEtMinute(ENTRY_ET_MINUTE + 1),
       atrSource: 'INPUT_OVERRIDE',
+      confirmations: [INTERESTING_VOLUME_CONFIRMATION],
     });
     // Spend the 75% NEW group (the ADD_SHORT_ATR leg at fill ± 1 ATR).
     engine.onPrice({ symbol: SYMBOL, price: 100.15, atMs: atEtMinute(ENTRY_ET_MINUTE + 2) });

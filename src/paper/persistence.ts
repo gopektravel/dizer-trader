@@ -201,6 +201,7 @@ function sanitizeSymbol(raw: unknown): PersistedPaperState['symbols'][number] | 
     sequenceRealizedPnl: finiteOr(raw.sequenceRealizedPnl, 0),
     stoppedSinceEntry: raw.stoppedSinceEntry === true,
     addCount: Math.max(0, Math.trunc(finiteOr(raw.addCount, 0))),
+    vwapAddCount: Math.max(0, Math.trunc(finiteOr(raw.vwapAddCount, 0))),
     lastVwapAdd: sanitizeVwapAdd(raw.lastVwapAdd),
   };
 }
