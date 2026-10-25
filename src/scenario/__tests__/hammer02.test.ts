@@ -34,6 +34,7 @@ import {
   summarizeHammer02Step,
 } from '../hammer02';
 import { LAB_SCENARIOS } from '../labCatalog';
+import { SETUP_SCENARIOS } from '../setupScenarios';
 import { atEtMinute, BEARISH_CONFIRMATION, hammerBars, interestingCandleMinutes } from '../../paper/__tests__/fixtures';
 import { FIRST_CANDLE, hammerLevel, LEVEL_PRICE, TRADE_SYMBOL } from '../../paper/__tests__/positionHelpers';
 import { PaperExecutionEngine, autoRiskBudgetForEquity } from '../../paper/engine';
@@ -41,7 +42,7 @@ import { allocateShares, addTicks, roundStopToTick, sizeEntry, HAMMER_STOP_WEIGH
 import { resolveExecutableSize } from '../../paper/buyingPower';
 import { Hammer01Runner, DEFAULT_HAMMER01_PARAMS } from '../hammer01';
 import { VisualAddLimitRunner, DEFAULT_VISUAL_PARAMS } from '../visualAddLimit';
-import { runAllScenarios } from '../scenarios';
+import { runAllScenarios, ALL_SCENARIOS } from '../scenarios';
 import type { CandleBar } from '../../types/marketData';
 
 function run(params: Partial<typeof DEFAULT_HAMMER02_PARAMS> = {}): Hammer02Runner {
@@ -618,8 +619,8 @@ describe('hammer02 — plain-language explanations and catalog integration (acce
     expect(summarizeHammer02Step(entry).outcome).toBe('ACCEPTED');
   });
 
-  it('15. the catalog now holds six scenarios and the five existing ones still work', () => {
-    expect(LAB_SCENARIOS).toHaveLength(6);
+  it('15. the catalog now holds every scenario and the five existing ones still work', () => {
+    expect(LAB_SCENARIOS).toHaveLength(6 + SETUP_SCENARIOS.length);
     const h2 = LAB_SCENARIOS.find((s) => s.id === 'hammer02');
     expect(h2).toBeDefined();
     expect(h2!.kind).toBe('visual');
@@ -630,11 +631,11 @@ describe('hammer02 — plain-language explanations and catalog integration (acce
     for (const id of ['add-limit', 'hammer01', 'hammer-entry-exit', 'stale-feed-refusal', 'eod-close']) {
       expect(LAB_SCENARIOS.some((s) => s.id === id), id).toBe(true);
     }
-    expect(LAB_SCENARIOS.filter((s) => s.kind === 'generic')).toHaveLength(3);
+    expect(LAB_SCENARIOS.filter((s) => s.kind === 'generic')).toHaveLength(3 + SETUP_SCENARIOS.length);
 
     // ...and they still run green through the REAL engine
     const { allPass, results } = runAllScenarios(atEtMinute(680));
-    expect(results).toHaveLength(3);
+    expect(results).toHaveLength(ALL_SCENARIOS.length);
     expect(allPass).toBe(true);
 
     const h1 = new Hammer01Runner(DEFAULT_HAMMER01_PARAMS, atEtMinute(680));

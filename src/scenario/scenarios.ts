@@ -12,6 +12,7 @@ import { hammerLevel, LEVEL_PRICE, FIRST_CANDLE } from '../paper/__tests__/posit
 import type { CandleBar } from '../types/marketData';
 import type { Scenario } from './ScenarioLab';
 import { ScenarioRunner } from './ScenarioLab';
+import { SETUP_SCENARIOS } from './setupScenarios';
 
 function hammerScenarioBars(): CandleBar[] {
   return hammerBars({
@@ -151,10 +152,15 @@ export const eodScenario: Scenario = {
   },
 };
 
+/**
+ * The full catalog. The three original scenarios stay FIRST so existing callers that index
+ * `ALL_SCENARIOS[0..2]` keep their meaning; the setup/risk scenarios are appended.
+ */
 export const ALL_SCENARIOS: readonly Scenario[] = [
   hammerEntryExitScenario,
   staleFeedScenario,
   eodScenario,
+  ...SETUP_SCENARIOS,
 ];
 
 export function runAllScenarios(fixedNowMs: number = atEtMinute(680)): {

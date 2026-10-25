@@ -30,6 +30,7 @@ import {
   summarizeHammer01Step,
 } from '../hammer01';
 import { LAB_SCENARIOS } from '../labCatalog';
+import { SETUP_SCENARIOS } from '../setupScenarios';
 import { atEtMinute } from '../../paper/__tests__/fixtures';
 
 function run(): Hammer01Runner {
@@ -375,8 +376,8 @@ describe('hammer01 — plain-language explanations', () => {
 });
 
 describe('hammer01 — catalog integration (acceptance 13)', () => {
-  it('the catalog contains all six scenarios and marks hammer01 as a visual chart replay', () => {
-    expect(LAB_SCENARIOS).toHaveLength(6);
+  it('the catalog contains every scenario and marks hammer01 as a visual chart replay', () => {
+    expect(LAB_SCENARIOS).toHaveLength(6 + SETUP_SCENARIOS.length);
     const h = LAB_SCENARIOS.find((s) => s.id === 'hammer01');
     expect(h).toBeDefined();
     expect(h!.kind).toBe('visual');
@@ -384,6 +385,6 @@ describe('hammer01 — catalog integration (acceptance 13)', () => {
     // the four pre-existing scenarios are untouched
     expect(LAB_SCENARIOS.some((s) => s.id === 'add-limit')).toBe(true);
     const genericIds = LAB_SCENARIOS.filter((s) => s.kind === 'generic').map((s) => s.id);
-    expect(genericIds.length).toBe(3);
+    expect(genericIds.length).toBe(3 + SETUP_SCENARIOS.length);
   });
 });

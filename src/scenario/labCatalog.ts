@@ -1,12 +1,13 @@
 /**
  * Paper Party — SCENARIO LAB CATALOG.
  *
- * Single source of truth for the 6 built-in scenarios.
+ * Single source of truth for the built-in scenarios.
  * Used by the unified ScenarioLabPanel for navigation and loading.
  */
 
 import type { Scenario } from './ScenarioLab';
 import { ALL_SCENARIOS as GENERIC_SCENARIOS } from './scenarios';
+import { SETUP_SCENARIOS } from './setupScenarios';
 
 export type LabScenarioKind = 'visual' | 'generic';
 
@@ -20,15 +21,14 @@ export interface LabScenarioOption {
 }
 
 /**
- * The 6 built-in scenarios.
+ * The visual scenarios plus every engine-replay scenario.
  * - add-limit: visual, chart-driven replay (Hammer entry → DOUBLE → VWAP add → refused third add)
  * - hammer01: visual, chart-driven replay (Hammer short → 50% TP at +4 ATR → remainder stopped)
  * - hammer02: visual, chart-driven replay (Hammer short → no take profit → two protective stops → FLAT)
- * - hammer-entry-exit: generic, scripted steps (Hammer short → full stop to flat)
- * - stale-feed-refusal: generic, scripted steps (stale quote → NO_TRADE)
- * - eod-close: generic, scripted steps (open position → clock-driven EOD flatten)
+ * - hammer-entry-exit / stale-feed-refusal / eod-close: generic, scripted steps
+ * - setup + shared risk scenarios: generic, scripted steps (see `setupScenarios.ts`)
  */
-export const LAB_SCENARIOS: readonly LabScenarioOption[] = [
+const VISUAL_SCENARIOS: readonly LabScenarioOption[] = [
   {
     id: 'add-limit',
     name: 'Add Limit (visual)',
@@ -72,7 +72,24 @@ export const LAB_SCENARIOS: readonly LabScenarioOption[] = [
     kind: 'generic',
     replay: 'steps',
   },
-] as const;
+];
+
+/**
+ * Setup + shared-risk scenarios (Volcano, Hammer, Floor Break and the common exit rules).
+ * Each one already carries a plain-language `description`, which becomes the catalog summary.
+ */
+const SETUP_LAB_SCENARIOS: readonly LabScenarioOption[] = SETUP_SCENARIOS.map((s) => ({
+  id: s.id,
+  name: s.name,
+  summary: s.description,
+  kind: 'generic',
+  replay: 'steps',
+}));
+
+export const LAB_SCENARIOS: readonly LabScenarioOption[] = [
+  ...VISUAL_SCENARIOS,
+  ...SETUP_LAB_SCENARIOS,
+];
 
 /**
  * Get the Scenario object for a generic scenario id.
