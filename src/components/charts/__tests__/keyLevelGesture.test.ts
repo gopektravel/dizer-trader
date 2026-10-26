@@ -22,6 +22,8 @@ import {
   resolveShiftClick,
   pendingCtrlClick,
   resolveCtrlClick,
+  pendingHlineClick,
+  resolveHlineClick,
 } from '../keyLevelGesture';
 
 const at = (over: Partial<Parameters<typeof pendingShiftClick>[0]> = {}) =>
@@ -204,5 +206,98 @@ describe('Ctrl+click gesture: resolve on pointer-up', () => {
     const pending = ctrlAt({ pressX: 10, pressY: 10, price: 55.5 })!;
     const decision = resolveCtrlClick({ pending, ctrlKeyOnUp: true });
     expect(decision.create && decision.price).toBe(55.5);
+  });
+});
+
+/**
+ * H-LINE (D1) — the toolbar tool is a CLICK gesture with the same contract as Shift/Ctrl.
+ *
+ * These cases execute the actual event sequence the component runs: the press records a
+ * candidate, every pointer-move either keeps or cancels it, and pointer-up resolves it.
+ * Nothing here re-implements the handler — the component calls these same functions.
+ */
+const hlineAt = (over: Partial<Parameters<typeof pendingHlineClick>[0]> = {}) =>
+  pendingHlineClick({
+    nowMs: 10_000,
+    lastCreateMs: 0,
+    pressX: 200,
+    pressY: 150,
+    price: 123.45,
+    insidePlot: true,
+    ...over,
+  });
+
+/** Replays a real pointer sequence against the module and returns the commit decision. */
+function playHlineClick(
+  presses: Array<{ x: number; y: number; price: number; insidePlot?: boolean }>,
+  moves: Array<{ x: number; y: number }>,
+  up: { hlineActiveOnUp: boolean }
+) {
+  let pending = pendingHlineClick({
+    nowMs: 10_000,
+    lastCreateMs: 0,
+    pressX: presses[0].x,
+    pressY: presses[0].y,
+    price: presses[0].price,
+    insidePlot: presses[0].insidePlot ?? true,
+  });
+  for (const m of moves) {
+    if (pending && gestureBecameDrag(pending, m.x, m.y)) pending = null;
+  }
+  return resolveHlineClick({ pending, hlineActiveOnUp: up.hlineActiveOnUp });
+}
+
+describe('H-LINE gesture: begin', () => {
+  it('records the clicked price and press coordinates inside the plot', () => {
+    expect(hlineAt()).toEqual({ pressX: 200, pressY: 150, price: 123.45 });
+  });
+
+  it('refuses a press outside the price plot (axis / header / volume pane)', () => {
+    expect(hlineAt({ insidePlot: false })).toBeNull();
+  });
+
+  it('refuses a second press inside the double-click window', () => {
+    expect(hlineAt({ nowMs: 10_000, lastCreateMs: 10_000 - (DBL_CLICK_MS - 1) })).toBeNull();
+  });
+
+  it('refuses a press whose price is not usable', () => {
+    expect(hlineAt({ price: 0 })).toBeNull();
+    expect(hlineAt({ price: Number.NaN })).toBeNull();
+  });
+});
+
+describe('H-LINE gesture: resolve on pointer-up', () => {
+  it('one press + one release creates exactly one level at the clicked price', () => {
+    expect(playHlineClick([{ x: 200, y: 150, price: 123.45 }], [], { hlineActiveOnUp: true }))
+      .toEqual({ create: true, price: 123.45 });
+  });
+
+  it('a drag past the click threshold creates NOTHING (pending cancelled by motion)', () => {
+    expect(
+      playHlineClick(
+        [{ x: 200, y: 150, price: 123.45 }],
+        [{ x: 200, y: 150 + (CLICK_MAX_PX + 1) }],
+        { hlineActiveOnUp: true }
+      )
+    ).toEqual({ create: false });
+  });
+
+  it('tiny jitter inside the click threshold still creates, at the PRESS price', () => {
+    expect(
+      playHlineClick(
+        [{ x: 200, y: 150, price: 123.45 }],
+        [{ x: 200 + CLICK_MAX_PX, y: 150 - CLICK_MAX_PX }],
+        { hlineActiveOnUp: true }
+      )
+    ).toEqual({ create: true, price: 123.45 });
+  });
+
+  it('creates NOTHING when the tool was switched off before pointer-up', () => {
+    expect(playHlineClick([{ x: 200, y: 150, price: 123.45 }], [], { hlineActiveOnUp: false }))
+      .toEqual({ create: false });
+  });
+
+  it('a press that never became a candidate creates nothing', () => {
+    expect(resolveHlineClick({ pending: null, hlineActiveOnUp: true })).toEqual({ create: false });
   });
 });

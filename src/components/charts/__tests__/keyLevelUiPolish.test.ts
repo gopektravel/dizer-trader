@@ -49,11 +49,18 @@ describe('Ctrl+click creation wiring', () => {
   });
 
   it('keeps the H-LINE toolbar creation path as the alternative', () => {
-    // H-LINE is a CLICK gesture too: it records createRef on press and commits on pointer-up.
-    const hlineBranch = SOURCE.slice(SOURCE.indexOf('if (hlineActive) {'), SOURCE.indexOf('if (pt && pt.x >= LEFT_PAD + plotWidth'));
-    expect(hlineBranch).toContain('createRef.current = { pressX: pt.x, pressY: pt.y }');
-    // Both gesture paths funnel into the same onCreateLevel commit.
-    expect(SOURCE).toContain('onCreateLevel?.(decision.price)');
+    // H-LINE is a CLICK gesture too: it records a candidate on press and commits on
+    // pointer-up. The BEHAVIOUR is covered by `keyLevelGesture.test.ts` (the decision
+    // module the handler calls) and by `interaction-test/native-keylevel.test.mjs`
+    // (real browser pointer events). This pin is deliberately narrow: it fails if the
+    // component stops CONSUMING the candidate, which is exactly the D1 regression
+    // (a recorded press that nothing ever resolved, so the tool silently did nothing).
+    const up = SOURCE.slice(SOURCE.indexOf('const onPointerUp'), SOURCE.indexOf('const onPointerLeave'));
+    expect(up).toContain('const hc = createRef.current;');
+    expect(up).toContain('resolveHlineClick({ pending: hc, hlineActiveOnUp: !!hlineActive })');
+    expect(up).toContain('onCreateLevel?.(decision.price)');
+    // Select + leave the tool only when the store returned a real identity.
+    expect(up).toContain('completeHlineCreation(createdLevelId, selectLevel');
   });
 });
 

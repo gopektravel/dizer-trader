@@ -169,6 +169,7 @@ export type DragEventKind =
   | 'drag-cancel'
   | 'pointerup'
   | 'pointerup-absorbed'
+  | 'pointerup-ignored-overlay'
   | 'select'
   | 'delete-click'
   | 'daily-bar'

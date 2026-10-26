@@ -27,6 +27,7 @@ import { TfChartPane } from '../src/components/charts/TfChartPane';
 import type { CandleBar } from '../src/types/marketData';
 import { KeyLevelStore } from '../src/universe/keyLevels';
 import { createMemoryKeyLevelPersistence } from '../src/universe/keyLevelPersistence';
+import { createUnconfiguredChartLevel } from '../src/universe/keyLevelChartWorkflow';
 import {
   setDragDiagnosticsEnabled,
   dragDiagnosticsSnapshot,
@@ -105,10 +106,13 @@ const PANELS: Array<{ id: TfId; title: string; testid: string }> = [
 /** Re-seed the store with the two starting levels (used between test groups). */
 function seedLevels(store: KeyLevelStore, symbol: string) {
   for (const l of store.getKeyLevels(symbol)) store.removeKeyLevel(symbol, l.id);
-  const a = store.addKeyLevel(symbol, 450.0);
-  const b = store.addKeyLevel(symbol, 448.0);
-  if (a.ok) store.setKeyLevelUiSetupPermission(symbol, (a as { ok: true; id?: string }).id ?? '', ['HAMMER']);
-  if (b.ok) store.setKeyLevelUiSetupPermission(symbol, (b as { ok: true; id?: string }).id ?? '', ['HAMMER']);
+  // `addKeyLevel` returns `{ ok }` without an identity and defaults a new level to ALL
+  // setups. Use the same workflow the workspace uses to get the id, then narrow it to
+  // HAMMER so a STRATEGY click in the suite ADDS a permission instead of toggling one off.
+  const a = createUnconfiguredChartLevel(store, symbol, 450.0);
+  const b = createUnconfiguredChartLevel(store, symbol, 448.0);
+  if (a) store.setKeyLevelUiSetupPermission(symbol, a, ['HAMMER']);
+  if (b) store.setKeyLevelUiSetupPermission(symbol, b, ['HAMMER']);
 }
 
 function NativeHarness() {
@@ -160,7 +164,10 @@ function NativeHarness() {
       w.__nativeLog = [...(w.__nativeLog ?? []), ...lines].slice(-40);
     };
     return {
-      create: rec('create', (price: number) => store.addKeyLevel(symbol, price)),
+      // EXACTLY the workspace path: creates one unconfigured level and returns its ID.
+      // The ID is what lets the chart complete H-LINE (select it + leave the tool), so a
+      // harness that returned the store's `{ok}` object instead would hide D1's second half.
+      create: rec('create', (price: number) => createUnconfiguredChartLevel(store, symbol, price)),
       updatePrice: rec('updatePrice', (levelId: string, price: number) =>
         store.updateKeyLevel(symbol, levelId, { price })),
       setEnabled: rec('setEnabled', (levelId: string, enabled: boolean) =>
@@ -180,6 +187,9 @@ function NativeHarness() {
   const [loadingBlip, setLoadingBlip] = useState(false);
   const [diagOn, setDiagOn] = useState(false);
   const [diagSnapshot, setDiagSnapshot] = useState<DragDiagnosticsSnapshot | null>(null);
+  // H-LINE is workspace state in the real app (`DizerWorkspace.hlineActive`), so it must be
+  // workspace state here too: the chart only OWNS the gesture, the toolbar owns the mode.
+  const [hlineActive, setHlineActive] = useState(false);
 
   const bars1mMemo = useMemo(() => bars1m(390), []);
   // On every tick the 1m array gets a NEW identity AND the last bar's close
@@ -239,13 +249,13 @@ function NativeHarness() {
 
   const levelProps = {
     keyLevels: levels,
-    hlineActive: false,
+    hlineActive,
     onCreateLevel: levelActions.create,
     onUpdateLevelPrice: levelActions.updatePrice,
     onSetLevelEnabled: levelActions.setEnabled,
     onSetLevelLabel: levelActions.setLabel,
     onDeleteLevel: levelActions.remove,
-    setHlineActive: () => {},
+    setHlineActive,
     onSetArmed: levelActions.setArmed,
     onSetSetupPermission: levelActions.setSetupPermission,
     selectedLevelId,
@@ -266,6 +276,9 @@ function NativeHarness() {
         <button data-testid="toggle-live" onClick={() => setLive1m((l) => !l)}>
           1m live: {live1m ? 'ON' : 'OFF'}
         </button>
+        <button data-testid="toggle-hline" onClick={() => setHlineActive((h) => !h)}>
+          H-LINE: {hlineActive ? 'ON' : 'OFF'}
+        </button>
         <button data-testid="blip-loading" onClick={() => {
           setLoadingBlip(true);
           window.setTimeout(() => setLoadingBlip(false), 250);
@@ -276,7 +289,7 @@ function NativeHarness() {
           SWITCH → {symbol === 'SPY' ? 'QQQ' : 'SPY'} (now {symbol})
         </button>
         <span data-testid="state" style={{ color: '#94a3b8', alignSelf: 'center' }}>
-          sel={selectedLevelId ?? '-'} owner={selectedLevelOwner ?? '-'} levels={levels.length} tick={tickCount} dTick={dailyTick}
+          sel={selectedLevelId ?? '-'} owner={selectedLevelOwner ?? '-'} levels={levels.length} tick={tickCount} dTick={dailyTick} hline={hlineActive ? 'ON' : 'OFF'}
         </span>
         <button
           data-testid="toggle-diag"
@@ -347,7 +360,7 @@ function NativeHarness() {
       {/* ── Status area for direct store evidence ───────────────────────── */}
       <div data-testid="store-evidence" style={{ padding: '4px 8px', background: '#0f172a', color: '#94a3b8', fontSize: 11, overflow: 'auto', flex: 1 }}>
         {`store levels for ${symbol}: `}
-        {levels.length === 0 ? '(none)' : levels.map((l) => `${l.id}@${l.price}${l.armed ? '·ARMED' : ''}${l.setupPermission?.length ? '·SETUP' : ''}`).join(', ')}
+        {levels.length === 0 ? '(none)' : levels.map((l) => `${l.id}@${l.price}${l.armed ? '·ARMED' : ''}${l.setupPermission?.length ? `·SETUP[${l.setupPermission.join('+')}]` : ''}`).join(', ')}
         <div data-testid="action-log" style={{ color: '#f59e0b', whiteSpace: 'pre-wrap' }}>
           {((window as unknown as { __nativeLog?: string[] }).__nativeLog ?? []).join('\n')}
         </div>

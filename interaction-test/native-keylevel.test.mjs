@@ -177,6 +177,15 @@ async function storeLevels(page) {
   return { head, ids };
 }
 
+/** The store snapshot line for ONE level id (e.g. `abc...@449.25·SETUP[...]·ARMED`), or null. */
+async function levelEntryFor(page, levelId) {
+  const text = await page.evaluate(() => document.querySelector('[data-testid="store-evidence"]')?.textContent ?? '');
+  const head = text.split('updatePrice')[0].trim();
+  const parts = head.split(',').map((s) => s.trim()).filter((s) => s.includes('@'));
+  const entry = parts.find((s) => s.includes(levelId + '@'));
+  return { entry, ids: parts.map((p) => p.split('@')[0]) };
+}
+
 async function actionLog(page) {
   return page.evaluate(() => {
     const w = window;
@@ -548,6 +557,202 @@ async function run() {
       dailyBefore !== dailyAfter && dailyDailyAfter.length > 0,
       dailyDailyAfter.slice(-1)[0] ?? 'none'
     );
+
+    // ═══ 11. H-LINE tool: one real click creates one level at that price ═══════
+    console.log('\n=== TEST 11: H-LINE creates exactly one level per click ===');
+    await control(page, 'toggle-short'); // back to roomy panels if TEST 6 left it short
+    await control(page, 'reset-levels');
+    await sleep(500);
+    if (/hline=ON/.test(await page.evaluate(() => document.querySelector('[data-testid="state"]')?.textContent ?? ''))) {
+      await control(page, 'toggle-hline');
+      await sleep(200);
+    }
+
+    /** A point inside the chart's price plot (not the axis), in viewport coordinates. */
+    const plotPoint = async (cid, fx, fy) =>
+      page.evaluate(
+        ({ c, x, y }) => {
+          const panel = document.querySelector(`[data-testid="${c}"]`)?.querySelector('.dvp-panel');
+          const wrap = panel ? panel.querySelector('.chart-svg-wrap') : null;
+          if (!wrap) return null;
+          const r = wrap.getBoundingClientRect();
+          return { x: r.x + r.width * x, y: r.y + r.height * y };
+        },
+        { c: cid, x: fx, y: fy }
+      );
+
+    const clickPoint = async (p) => {
+      await page.mouse.move(p.x, p.y);
+      await sleep(40);
+      await page.mouse.down();
+      await sleep(40);
+      await page.mouse.up();
+      await sleep(300);
+    };
+
+    const levelsNow = async () => (await storeLevels(page)).ids;
+    const before11 = await levelsNow();
+    await control(page, 'toggle-hline');
+    await sleep(250);
+    check(
+      'H-LINE control engages the tool',
+      /hline=ON/.test(await page.evaluate(() => document.querySelector('[data-testid="state"]')?.textContent ?? ''))
+    );
+
+    const p1 = await plotPoint('chart-daily', 0.55, 0.30);
+    check('DAILY plot point resolved', !!p1, JSON.stringify(p1));
+    await clickPoint(p1);
+    const afterClickA = await levelsNow();
+    const stateA = await page.evaluate(() => document.querySelector('[data-testid="state"]')?.textContent ?? '');
+    check('one H-LINE click created exactly ONE level', afterClickA.length === before11.length + 1, `${before11.length} -> ${afterClickA.length}`);
+    const newA = afterClickA.find((l) => !before11.some((b) => b.id === l.id));
+    check('the new level has a real identity and price', !!newA && Number.isFinite(newA.price) && newA.price > 0, JSON.stringify(newA));
+    check('the new level is selected (inspector opened)', !!newA && stateA.includes(`sel=${newA.id}`), stateA);
+    check('the tool left creation mode after one click', /hline=OFF/.test(stateA), stateA);
+    const inspA = await page.evaluate(() => !!document.querySelector('.kl-inspector'));
+    check('inspector is mounted for the new level', inspA);
+
+    // A second click at a LOWER plot position must produce a LOWER price: this proves the
+    // price comes from the clicked coordinate, not a default / stale / cached one.
+    await control(page, 'reset-levels');
+    await sleep(400);
+    const before11b = await levelsNow();
+    await control(page, 'toggle-hline');
+    await sleep(200);
+    const pHigh = await plotPoint('chart-daily', 0.55, 0.25);
+    const pLow = await plotPoint('chart-daily', 0.55, 0.60);
+    await clickPoint(pHigh);
+    await control(page, 'toggle-hline');
+    await sleep(200);
+    await clickPoint(pLow);
+    const after11b = await levelsNow();
+    const created = after11b.filter((l) => !before11b.some((b) => b.id === l.id));
+    check('two clicks created two levels', created.length === 2, JSON.stringify(created.map((l) => l.price)));
+    if (created.length === 2) {
+      const [hi, lo] = created.sort((a, b) => b.price - a.price);
+      check('clicked Y drives the price (upper click = higher price)', hi.price > lo.price, `${hi.price} > ${lo.price}`);
+      check('neither level sits at a seeded default (450/448)', ![450, 448].includes(hi.price) && ![450, 448].includes(lo.price), `${hi.price}, ${lo.price}`);
+    }
+
+    // A DRAG with the tool engaged must create nothing and must leave the tool engaged.
+    await control(page, 'reset-levels');
+    await sleep(400);
+    const beforeDrag = await levelsNow();
+    await control(page, 'toggle-hline');
+    await sleep(200);
+    const pDrag = await plotPoint('chart-10m', 0.55, 0.40);
+    await page.mouse.move(pDrag.x, pDrag.y);
+    await sleep(40);
+    await page.mouse.down();
+    await sleep(40);
+    await page.mouse.move(pDrag.x, pDrag.y + 45, { steps: 5 });
+    await sleep(80);
+    await page.mouse.up();
+    await sleep(300);
+    const afterDrag = await levelsNow();
+    check('H-LINE drag creates no level', afterDrag.length === beforeDrag.length, `${beforeDrag.length} -> ${afterDrag.length}`);
+    check(
+      'H-LINE drag leaves the tool engaged (nothing was created)',
+      /hline=ON/.test(await page.evaluate(() => document.querySelector('[data-testid="state"]')?.textContent ?? ''))
+    );
+    await control(page, 'toggle-hline');
+    await sleep(200);
+
+    // ═══ 12. Inspector is operable with REAL mouse clicks (D2) ═══════════════
+    console.log('\n=== TEST 12: inspector PRICE / STRATEGY / ARM by real mouse ===');
+    await control(page, 'reset-levels');
+    await sleep(500);
+    const id12 = await page.evaluate(() => {
+      const panel = document.querySelector('[data-testid="chart-1m"]')?.querySelector('.dvp-panel');
+      const wrap = panel?.querySelector('.chart-svg-wrap');
+      const wr = wrap ? wrap.getBoundingClientRect() : null;
+      for (const g of panel?.querySelectorAll('[data-level-id]') ?? []) {
+        const r = g.getBoundingClientRect();
+        if (wr && r.top >= wr.top && r.bottom <= wr.bottom) return g.getAttribute('data-level-id');
+      }
+      return null;
+    });
+    check('on-screen level for the inspector test', id12 !== null, String(id12));
+    await clickLevel(page, 'chart-1m', id12 ?? '');
+    await sleep(400);
+    check('clicking the level opened its inspector', await page.evaluate(() => !!document.querySelector('.kl-inspector')));
+
+    // PRICE: a real click must FOCUS the input (it used to unmount before focus).
+    const priceBox = await page.evaluate(() => {
+      const el = document.querySelector('.kl-inspector-price');
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    });
+    check('PRICE input present', !!priceBox, JSON.stringify(priceBox));
+    if (priceBox) {
+      await page.mouse.move(priceBox.x, priceBox.y);
+      await sleep(40);
+      await page.mouse.down();
+      await sleep(40);
+      await page.mouse.up();
+      await sleep(250);
+      const focus = await page.evaluate(() => {
+        const a = document.activeElement;
+        return { cls: a ? a.getAttribute('class') : null, inspector: !!document.querySelector('.kl-inspector') };
+      });
+      check('a real click FOCUSES the PRICE input', focus.cls === 'kl-inspector-input kl-inspector-price', JSON.stringify(focus));
+      check('the inspector survived the click', focus.inspector);
+      await page.keyboard.press('Control+A');
+      await page.keyboard.type('449.25');
+      await page.keyboard.press('Enter');
+      await sleep(350);
+      const priceAfter = (await storeLevels(page)).ids.find((l) => l.id === id12);
+      check('typed PRICE is committed exactly', priceAfter?.price === 449.25, JSON.stringify(priceAfter));
+      check('inspector still open after the PRICE edit', await page.evaluate(() => !!document.querySelector('.kl-inspector')));
+    }
+
+    // STRATEGY: a real click must ADD the permission and keep the editor open.
+    const floorClick = await clickPanelButton(page, 'chart-1m', 'FLOOR');
+    check('FLOOR strategy button clickable', floorClick.found && floorClick.clicked, JSON.stringify(floorClick));
+    await sleep(300);
+    const stratEv = await levelEntryFor(page, id12);
+    check('FLOOR click added FLOOR_BREAK permission to the SELECTED level', !!stratEv.entry && stratEv.entry.includes('FLOOR_BREAK'), stratEv.entry ?? '(no entry)');
+    check('inspector still open after STRATEGY click', await page.evaluate(() => !!document.querySelector('.kl-inspector')));
+
+    // ARM / DISARM by real mouse, with the inspector staying open.
+    const arm12 = await clickPanelButton(page, 'chart-1m', 'ARM');
+    check('ARM clickable by mouse', arm12.found && arm12.clicked, JSON.stringify(arm12));
+    await sleep(300);
+    const armedEv = await levelEntryFor(page, id12);
+    check('ARM set armed=true on the level', !!armedEv.entry && armedEv.entry.includes('ARMED'), armedEv.entry ?? '(no entry)');
+    check('inspector still open after ARM', await page.evaluate(() => !!document.querySelector('.kl-inspector')));
+    const disarm12 = await clickPanelButton(page, 'chart-1m', 'DISARM');
+    check('DISARM clickable by mouse', disarm12.found && disarm12.clicked, JSON.stringify(disarm12));
+    await sleep(300);
+    const disarmedEv = await levelEntryFor(page, id12);
+    check('DISARM cleared the armed flag', !!disarmedEv.entry && !disarmedEv.entry.includes('ARMED'), disarmedEv.entry ?? '(no entry)');
+    check('permission survived DISARM', !!disarmedEv.entry && disarmedEv.entry.includes('FLOOR_BREAK'), disarmedEv.entry ?? '(no entry)');
+
+    // Regression guard: a click on GENUINE empty chart space must still deselect.
+    const empty = await plotPoint('chart-daily', 0.5, 0.82);
+    await clickPoint(empty);
+    const state12 = await page.evaluate(() => document.querySelector('[data-testid="state"]')?.textContent ?? '');
+    check('empty-chart click still clears the selection', /sel=-/.test(state12), state12);
+    check('empty-chart click closes the inspector', !(await page.evaluate(() => !!document.querySelector('.kl-inspector'))));
+
+    // A drag of the selected/armed level still works after using the inspector.
+    const id12b = await page.evaluate(() => {
+      const panel = document.querySelector('[data-testid="chart-1m"]')?.querySelector('.dvp-panel');
+      const wrap = panel?.querySelector('.chart-svg-wrap');
+      const wr = wrap ? wrap.getBoundingClientRect() : null;
+      for (const g of panel?.querySelectorAll('[data-level-id]') ?? []) {
+        const r = g.getBoundingClientRect();
+        if (wr && r.top >= wr.top && r.bottom <= wr.bottom) return g.getAttribute('data-level-id');
+      }
+      return null;
+    });
+    if (id12b) {
+      const yb = await levelLineY(page, 'chart-1m', id12b);
+      const dragged = await dragLevel(page, 'chart-1m', id12b, 30);
+      const ya = await levelLineY(page, 'chart-1m', id12b);
+      check('level drag still works after inspector use', dragged.ok && yb !== null && ya !== null && Math.abs(ya - yb) > 5, `${yb?.toFixed(1)} -> ${ya?.toFixed(1)}`);
+    }
 
     await browser.close();
     browser = null;

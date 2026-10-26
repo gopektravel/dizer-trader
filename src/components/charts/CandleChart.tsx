@@ -46,15 +46,18 @@ import { shouldRenderVolumeIndicators } from './volume1mOverlay';
 import { chartOwnsLevelEditor } from './levelEditorOwnership';
 import {
   CLICK_MAX_PX as KEY_LEVEL_CLICK_MAX_PX,
-  DBL_CLICK_MS as KEY_LEVEL_DBL_CLICK_MS,
   gestureBecameDrag,
   pendingShiftClick,
   pendingCtrlClick,
+  pendingHlineClick,
   resolveShiftClick,
   resolveCtrlClick,
+  resolveHlineClick,
   type ShiftClickPending,
   type CtrlClickPending,
+  type HlineClickPending,
 } from './keyLevelGesture';
+import { completeHlineCreation } from '../../universe/keyLevelChartWorkflow';
 import {
   AUTO_PRICE_SCALE,
   AXIS_H,
@@ -337,7 +340,6 @@ const LEVEL_CASING_PX = 3;
  * names resolvable inside this file.
  */
 const CLICK_MAX_PX = KEY_LEVEL_CLICK_MAX_PX;
-const DBL_CLICK_MS = KEY_LEVEL_DBL_CLICK_MS;
 
 const GREEN = '#22C55E';
 const RED = '#EF4444';
@@ -458,6 +460,7 @@ export const CandleChart: React.FC<CandleChartProps> = React.memo(
     volumeOverlay,
     shadePremarket,
     hlineActive,
+    setHlineActive,
     onCreateLevel,
     onUpdateLevelPrice,
     onSetLevelLabel,
@@ -639,7 +642,12 @@ export const CandleChart: React.FC<CandleChartProps> = React.memo(
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
     // (levelDragRef is declared above with the imperative-preview group — see Beta 0.1.9 note.)
-    const createRef = useRef<{ pressX: number; pressY: number } | null>(null);
+    /**
+     * H-LINE pending creation: press position + the snapped price under it, cleared on
+     * drag, double-click window, or a completed/failed pointer-up. Mirrors Shift/Ctrl so
+     * all three creation paths share one contract (see `keyLevelGesture.ts`).
+     */
+    const createRef = useRef<HlineClickPending | null>(null);
     const lastCreateRef = useRef(0);
     /** Shift+Click pending creation: stores press position. Cleared on drag or double-click window. */
     const shiftCreateRef = useRef<ShiftClickPending | null>(null);
@@ -1206,6 +1214,21 @@ export const CandleChart: React.FC<CandleChartProps> = React.memo(
       });
     };
 
+    /**
+     * Does this pointer event belong to one of the chart's floating HTML controls?
+     *
+     * Both pointer-down and pointer-up need the same answer, for two different reasons:
+     *  - DOWN: the chart must not `setPointerCapture` (capture retargets the following
+     *    `click` to the chart, so the control's own onClick never fires — Beta 0.1.18).
+     *  - UP: the chart's empty-space branch must not deselect the level. The inspector is a
+     *    child of `.chart-svg-wrap`, so its release bubbles here; without this guard the
+     *    selection is cleared and the inspector unmounts BEFORE its `click` is dispatched,
+     *    which made PRICE / STRATEGY / ARM impossible to operate by mouse (D2).
+     */
+    const isFloatingControlTarget = (target: EventTarget | null) =>
+      target instanceof Element &&
+      !!target.closest('.kl-inspector, .chart-indicator-menu, .chart-candle-inspect');
+
     const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
       if (e.button !== 0) return;
       // A press that belongs to a floating control still marks this chart as the
@@ -1227,9 +1250,7 @@ export const CandleChart: React.FC<CandleChartProps> = React.memo(
       // `pointerEvents: none` on the inspector background means a press that is
       // NOT on a control still lands on the chart here and drags normally.
       // -----------------------------------------------------------------------
-      const onFloatingControl =
-        e.target instanceof Element &&
-        !!e.target.closest('.kl-inspector, .chart-indicator-menu, .chart-candle-inspect');
+      const onFloatingControl = isFloatingControlTarget(e.target);
       if (onFloatingControl) {
         // Bounded evidence for "the control does nothing": the press belonged to
         // a floating control, so the gesture was deliberately NOT claimed.
@@ -1344,10 +1365,24 @@ export const CandleChart: React.FC<CandleChartProps> = React.memo(
         return;
       }
       if (hlineActive) {
-        // Tool is on: an empty-area press is a create-click candidate (pan suspended).
-        if (Date.now() - lastCreateRef.current < DBL_CLICK_MS) return;
+        // Tool is on: an empty-area press is a create-click candidate; the pan is suspended
+        // and the level is committed on pointer-up if the gesture stayed a click. The SNAPPED
+        // PRICE is captured here (the clicked price) rather than re-derived on release, so the
+        // level can never be placed at a default or a stale coordinate.
         if (!pt) return;
-        createRef.current = { pressX: pt.x, pressY: pt.y };
+        const sc = scaleRef.current;
+        if (!sc) return;
+        const plotRight = LEFT_PAD + plotWidth(widthRef.current);
+        createRef.current = pendingHlineClick({
+          nowMs: Date.now(),
+          lastCreateMs: lastCreateRef.current,
+          pressX: pt.x,
+          pressY: pt.y,
+          price: snapPrice(yToPrice(pt.y, sc.lo, sc.hi, plotHAt())),
+          // Only a press inside the price plot can create. The axis / header / volume pane
+          // must never place a level, and this is the "next valid plot click" contract.
+          insidePlot: pt.x >= LEFT_PAD && pt.x <= plotRight,
+        });
         return;
       }
       if (pt && pt.x >= LEFT_PAD + plotWidth(widthRef.current)) {
@@ -1721,6 +1756,26 @@ export const CandleChart: React.FC<CandleChartProps> = React.memo(
       } catch {
         /* already released */
       }
+      // -------------------------------------------------------------------
+      // D2 FIX — A RELEASE THAT BELONGS TO A FLOATING CONTROL IS THE CONTROL'S CLICK.
+      //
+      // `.kl-inspector` is a child of this container, so a real mouse release on PRICE /
+      // STRATEGY / ARM / DISARM / DELETE bubbles here. The empty-space branch below then
+      // cleared the selection, which unmounted the inspector BEFORE the browser dispatched
+      // `click` — so the control's handler never ran and the store was never touched.
+      // Returning here leaves the selection alone; the control's own onClick (and the
+      // input's native focus) then proceed normally.
+      //
+      // This cannot swallow a level drag or pan: those gestures take pointer capture on
+      // pointer-down, so their release is retargeted to this container and never matches
+      // a floating control.
+      // -------------------------------------------------------------------
+      if (isFloatingControlTarget(e.target)) {
+        if (dragDiagnosticsEnabled()) {
+          recordDragEvent('pointerup-ignored-overlay', `target=${describeTarget(e.target)}`);
+        }
+        return;
+      }
       if (dragDiagnosticsEnabled()) {
         const lvl = levelDrag.current;
         const pt = localPoint(e);
@@ -1831,6 +1886,21 @@ export const CandleChart: React.FC<CandleChartProps> = React.memo(
           if (createdLevelId) {
             selectLevel(createdLevelId);
           }
+        }
+        return;
+      }
+      // H-LINE tool: commit the candidate recorded on pointer-down. Exactly one level per
+      // click, at the snapped price the user clicked. The tool is left engaged ONLY when
+      // creation returned a real identity — a failed create must not silently disarm the
+      // tool the user just switched on. `completeHlineCreation` owns select+deactivate.
+      const hc = createRef.current;
+      if (hc) {
+        createRef.current = null;
+        const decision = resolveHlineClick({ pending: hc, hlineActiveOnUp: !!hlineActive });
+        if (decision.create) {
+          lastCreateRef.current = Date.now();
+          const createdLevelId = onCreateLevel?.(decision.price);
+          completeHlineCreation(createdLevelId, selectLevel, () => setHlineActive?.(false));
         }
         return;
       }

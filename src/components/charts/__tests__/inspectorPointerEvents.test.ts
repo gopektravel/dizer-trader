@@ -41,11 +41,33 @@ function onPointerDownBlock(): string {
   return code.slice(start, end);
 }
 
+/** The `onPointerUp` handler body, sliced to the next handler declaration. */
+function onPointerUpBlock(): string {
+  const start = code.indexOf('const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {');
+  expect(start).toBeGreaterThan(-1);
+  const end = code.indexOf('const onPointerLeave = ', start);
+  expect(end).toBeGreaterThan(start);
+  return code.slice(start, end);
+}
+
+/** The shared floating-control predicate — ONE selector list for press and release. */
+function floatingControlHelper(): string {
+  const start = code.indexOf('const isFloatingControlTarget =');
+  expect(start).toBeGreaterThan(-1);
+  const end = code.indexOf('const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {', start);
+  expect(end).toBeGreaterThan(start);
+  return code.slice(start, end);
+}
+
 describe('Beta 0.1.18 — inspector presses must not claim the chart gesture', () => {
   it('returns early for a press that belongs to a floating control', () => {
     const block = onPointerDownBlock();
-    expect(block).toContain("e.target.closest('.kl-inspector, .chart-indicator-menu, .chart-candle-inspect')");
+    expect(block).toContain('isFloatingControlTarget(e.target)');
     expect(block).toContain('if (onFloatingControl)');
+    // The selector list lives in exactly one place (shared with the pointer-up guard).
+    expect(floatingControlHelper()).toContain(
+      "target.closest('.kl-inspector, .chart-indicator-menu, .chart-candle-inspect')"
+    );
   });
 
   it('the early return happens BEFORE setPointerCapture', () => {
@@ -99,5 +121,50 @@ describe('Beta 0.1.18 — delete path reaches the store', () => {
     // The diagnostic must come first: an absent log entry while the user
     // pressed DELETE proves the click never reached the handler.
     expect(block.indexOf("recordDragEvent('delete-click'")).toBeLessThan(block.indexOf('onDeleteLevel'));
+  });
+});
+
+/**
+ * D2 (Beta 0.1.13 native audit) — A MOUSE RELEASE ON THE INSPECTOR MUST NOT DESELECT.
+ *
+ * The inspector is a child of `.chart-svg-wrap`, so a real release on PRICE / STRATEGY /
+ * ARM / DISARM / DELETE bubbles into the chart's `onPointerUp`. The empty-space branch
+ * there called `selectLevel(null)` before the browser dispatched `click`, so the inspector
+ * unmounted first and the control's handler never ran: ARM and STRATEGY were unreachable
+ * by mouse and the level could never be armed. 0.1.18 fixed the pointer-DOWN half (capture)
+ * but not the pointer-UP half, which is this guard.
+ *
+ * The behavioural proof is `interaction-test/native-keylevel.test.mjs` (real mouse events,
+ * real store) plus the native Windows run recorded in `BETA_0.1.13_REPORT.md`.
+ */
+describe('D2 — a release on a floating control must not clear the selection', () => {
+  it('the pointer-up guard runs BEFORE the empty-space deselect', () => {
+    const up = onPointerUpBlock();
+    const guardAt = up.indexOf('if (isFloatingControlTarget(e.target)) {');
+    const deselectAt = up.indexOf('selectLevel(null)');
+    expect(guardAt).toBeGreaterThan(-1);
+    expect(deselectAt).toBeGreaterThan(-1);
+    expect(guardAt).toBeLessThan(deselectAt);
+  });
+
+  it('the guard RETURNS before any selection or drag state changes', () => {
+    const up = onPointerUpBlock();
+    const guardAt = up.indexOf('if (isFloatingControlTarget(e.target)) {');
+    const returnAt = up.indexOf('return;', guardAt);
+    const deselectAt = up.indexOf('selectLevel(null)', guardAt);
+    expect(returnAt).toBeGreaterThan(guardAt);
+    expect(returnAt).toBeLessThan(deselectAt);
+  });
+
+  it('press and release share ONE floating-control predicate', () => {
+    expect(onPointerDownBlock()).toContain('isFloatingControlTarget(e.target)');
+    expect(onPointerUpBlock()).toContain('isFloatingControlTarget(e.target)');
+  });
+
+  it('the guard covers the inspector, the indicator menu and the candle inspector', () => {
+    const helper = floatingControlHelper();
+    for (const sel of ['.kl-inspector', '.chart-indicator-menu', '.chart-candle-inspect']) {
+      expect(helper).toContain(sel);
+    }
   });
 });
