@@ -2305,6 +2305,33 @@ export class MarketDataSubscriptionManager {
   }
 
   // ---------------------------------------------------------------------------
+  // DEV-ONLY deterministic fixture (native integration; see `devFixture.ts`).
+  //
+  // Writes ONE symbol's normalized buffers directly: no provider, no routing change, no
+  // subscription, no persistence. The ONLY caller is a `import.meta.env.DEV` + `?fixture=1`
+  // gated effect in `Terminal`, so production builds can never reach it. Live symbols are
+  // untouched — this sets one map key (`sym`) and notifies listeners exactly as a bar/quote
+  // arrival would, so the engine path exercised is the real one.
+  // ---------------------------------------------------------------------------
+
+  /** Inject deterministic fixture bars + quote for `symbol` (dev-only callers). */
+  injectDevFixture(symbol: string, bars: CandleBar[], quote: Level1Quote): void {
+    const sym = this.normalize(symbol);
+    const sorted = [...bars].sort((a, b) => a.timestamp - b.timestamp);
+    this.barsBySymbol.set(sym, { '1m': sorted });
+    this.quoteBySymbol.set(sym, quote);
+    this.touchLastData(sym, 'streamingBars');
+    this.touchLastData(sym, 'quotes');
+    const newest = sorted[sorted.length - 1];
+    if (newest) this.watchedBarListeners.forEach((listener) => listener(newest));
+    if (this.selectedSymbol === sym) {
+      if (newest) this.barListeners.forEach((listener) => listener(newest));
+      this.quoteListeners.forEach((listener) => listener(quote));
+      this.emitSupply();
+    }
+  }
+
+  // ---------------------------------------------------------------------------
   // Subscriptions (events)
   // ---------------------------------------------------------------------------
 

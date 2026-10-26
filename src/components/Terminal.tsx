@@ -59,6 +59,12 @@ import { rtLog } from '../market-data/rtLog';
 import type { CompositeMarketDataStatus } from '../types/marketData';
 import { PaperTradingStore } from '../paper/store';
 import { STALE_QUOTE_MS } from '../paper/engine';
+import {
+  DEV_FIXTURE_SYMBOL,
+  buildDevFixtureBars,
+  buildDevFixtureQuote,
+  devFixtureRequested,
+} from '../market-data/devFixture';
 
 export const Terminal: React.FC = () => {
   /** Checkpoint E: the DATA drawer is terminal chrome — closed by default. */
@@ -608,6 +614,100 @@ export const Terminal: React.FC = () => {
         ...(quote?.timestamp !== undefined ? { receivedAtMs: quote.timestamp } : {}),
       });
     });
+  }, []);
+
+  // ---- DEV-ONLY deterministic fixture (native integration; see `devFixture.ts`) ----
+  // Injects closed 1m bars + a quote for ONE synthetic symbol (`FIXT`) straight into the
+  // manager's normalized buffers: no provider, no routing change, no subscription change,
+  // no persistence, no orders. Re-injects whenever FIXT becomes the displayed symbol (so a
+  // live seed/refresh, which merges rather than replaces, cannot leave the chart empty)
+  // and re-tops-up on a 10s tick so the series always ends at the last CLOSED minute.
+  // The tick matters: arming is deliberately inert until a bar COMPLETES after the arm
+  // (see the ARM/DISARM effect below), so a static series could never evidence the
+  // ARM → engine path. Each tick rebuilds the same deterministic shape with fresh
+  // timestamps and notifies exactly like a bar arrival, so the engine path exercised is
+  // the real `onWatchedBar` one. Production builds can never reach this: every use of
+  // `devFixtureRequested()` is AND-gated with `import.meta.env.DEV`.
+  useEffect(() => {
+    if (!import.meta.env.DEV || !devFixtureRequested()) return;
+    if ((workspace.symbol || '').trim().toUpperCase() !== DEV_FIXTURE_SYMBOL) return;
+    const manager = managerRef.current!;
+    const inject = () => {
+      const nowMs = Date.now();
+      const bars = buildDevFixtureBars(nowMs);
+      const last = bars[bars.length - 1];
+      manager.injectDevFixture(DEV_FIXTURE_SYMBOL, bars, buildDevFixtureQuote(last.close, nowMs));
+    };
+    inject();
+    rtLog('boundary-qa.dev_fixture', `${DEV_FIXTURE_SYMBOL} fixture live (10s top-up)`);
+    const timer = window.setInterval(inject, 10_000);
+    return () => window.clearInterval(timer);
+  }, [workspace.symbol]);
+
+  // ---- DEV-ONLY engine-eval capture (native integration; disabled in production) ----
+  // Records the last paper `evaluate` inputs on `window.__dizerLastEngineEval` so a native
+  // run can prove ARM reached the engine with the right level/price/permission — a UI badge
+  // alone is not engine evidence. Set ONLY when the fixture is requested in a dev build;
+  // production (`import.meta.env.DEV === false`) never writes it.
+  useEffect(() => {
+    if (!import.meta.env.DEV || !devFixtureRequested()) return;
+    const w = window as unknown as { __dizerLastEngineEval?: unknown };
+    const paper = paperStoreRef.current.engine;
+    const record = (entry: {
+      symbol: string;
+      price: number;
+      vwap: number | null;
+      armedLevels: readonly { id: string; price: number; direction: unknown; setupPermission: readonly unknown[]; armed: boolean }[];
+      atMs: number;
+      signal?: unknown;
+      rejections?: unknown;
+      eventCount?: number;
+    }) => {
+      w.__dizerLastEngineEval = entry;
+    };
+    // Wrap once: Terminal owns the only two `evaluate` call sites for armed levels.
+    const origEvaluate = paper.evaluate.bind(paper);
+    paper.evaluate = ((input: Parameters<typeof origEvaluate>[0]) => {
+      const result = origEvaluate(input);
+      try {
+        record({
+          symbol: input.symbol,
+          price: input.price,
+          vwap: input.vwap,
+          armedLevels: input.armedLevels.map((l) => ({
+            id: l.id,
+            price: l.price,
+            direction: l.direction,
+            setupPermission: [...(l.setupPermission ?? [])],
+            armed: l.armed,
+          })),
+          atMs: input.atMs,
+          // The engine's VERDICT on those inputs: a fired signal or the rejections that
+          // refused each setup. Either way this names the level the engine actually ran.
+          signal: result.signal
+            ? {
+                setup: result.signal.setup,
+                direction: result.signal.direction,
+                keyLevelId: result.signal.keyLevelId,
+                keyLevelPrice: result.signal.keyLevelPrice,
+                triggerPrice: result.signal.triggerPrice,
+              }
+            : null,
+          rejections: result.rejections.map((r) => ({
+            setup: r.setup,
+            keyLevelId: r.keyLevelId,
+            reasonCode: r.reasonCode,
+          })),
+          eventCount: result.events.length,
+        });
+      } catch {
+        // Capture must never break evaluation.
+      }
+      return result;
+    }) as typeof paper.evaluate;
+    return () => {
+      paper.evaluate = origEvaluate;
+    };
   }, []);
 
   // ---- QA harness (env-gated; no effect on normal runs): boot-display symbol(s) ----
