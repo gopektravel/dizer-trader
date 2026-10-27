@@ -654,6 +654,12 @@ function detectFloorBreak(input: SetupDetectionInput, level: KeyLevel): SetupSig
  *
  * Only HAMMER reads a window, which is why the signature is uniform anyway: a future setup
  * with its own window gets it the same way, without changing this map's shape.
+ *
+ * SAME-PRINT CONFLICTS (audit note, not a rule): when several armed levels/setups qualify
+ * on one print, evaluation is level-major in armed-array order and VOLCANO → HAMMER →
+ * FLOOR_BREAK within a level — the first signal wins. No priority rule is specified;
+ * multi-level same-print arming therefore resolves by array order (pinned by adversarial
+ * probe P1). Do not read seniority into this order.
  */
 const DETECTORS: Record<
   SetupId,

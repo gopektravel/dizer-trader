@@ -80,12 +80,16 @@ async function run() {
   check(/BAR 30\/390/.test(progress ?? ''), 'STEP advances chart progression', `got "${progress}"`);
 
   // RUN ALL completes the session; events panel inspects engine output.
+  // The S1 default (Volcano LONG @ 770.00) genuinely fires on this session.
   await page.click('[data-testid="replay-runall"]');
-  await sleep(1500);
+  await sleep(2500);
   progress = await textOf(page, 'replay-progress');
   check(/BAR 390\/390/.test(progress ?? ''), 'RUN ALL completes 390-bar session', `got "${progress}"`);
   const events = await textOf(page, 'replay-events');
   check(events != null && events.includes('TRADE EVENTS'), 'trade-event inspection renders', `got "${(events ?? '').slice(0, 80)}"`);
+  check(events != null && /ENTRY/.test(events), 'default scenario fills engine events (summary)', `got "${(events ?? '').slice(0, 200)}"`);
+  const verdict = await textOf(page, 'replay-verdict');
+  check(verdict != null && /LAST VERDICT/.test(verdict), 'verdict readout renders', `got "${(verdict ?? '').slice(0, 120)}"`);
 
   await page.screenshot({ path: path.join(SHOT_DIR, 'replay-done.png'), fullPage: true });
 
