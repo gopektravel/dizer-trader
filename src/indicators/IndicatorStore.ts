@@ -49,6 +49,30 @@ interface CacheEntry {
 }
 
 /**
+ * Beta 0.1.13 — VALUES CACHE (quote-tick fast path).
+ *
+ * `calculateSessionIndicators` is a pure function of (bars, session, settings) — the
+ * quote only feeds freshness (`ageMs`/`stale`), never a value. But `invalidate(symbol)`
+ * fires on EVERY quote, which used to delete the whole entry and recompute the full
+ * series (~13 ms at 10k bars, hundreds of times per second in a quote storm).
+ *
+ * The values cache is keyed WITHOUT the quote and WITHOUT the per-invalidate
+ * symbol generation, so quote-only ticks reuse the identical `values` object while
+ * freshness is still recomputed per call. A bar revision changes the bar fingerprint
+ * and recomputes; a settings change bumps `generation` and clears. Accuracy is
+ * untouched: same inputs, same `calculateSessionIndicators`, same outputs.
+ */
+interface ValuesCacheEntry {
+  generation: number;
+  minute: number;
+  barsFp: string;
+  atrFp: string;
+  dailyFp: string;
+  session: SessionSnapshot;
+  values: SessionCalculations;
+}
+
+/**
  * Non-React indicator facade over normalized market-data buffers.
  * `getIndicatorState(symbol)` is intentionally available to future consumers without
  * importing React. Owners call `invalidate(symbol)` when source events arrive; reads
@@ -60,6 +84,7 @@ export class IndicatorStore {
   private generation = 0;
   private symbolGeneration = new Map<string, number>();
   private cache = new Map<string, CacheEntry>();
+  private valuesCache = new Map<string, ValuesCacheEntry>();
   private listeners = new Set<() => void>();
 
   constructor(
@@ -77,6 +102,7 @@ export class IndicatorStore {
     this.settings = mergeIndicatorSettings(this.settings, settings);
     this.generation += 1;
     this.cache.clear();
+    this.valuesCache.clear();
     this.emit();
   }
 
@@ -91,9 +117,12 @@ export class IndicatorStore {
       const normalized = normalizeSymbol(symbol);
       this.symbolGeneration.set(normalized, (this.symbolGeneration.get(normalized) ?? 0) + 1);
       this.cache.delete(normalized);
+      // The values cache is deliberately NOT cleared: it is keyed on bar content, so a
+      // quote-only tick reuses it and a bar revision misses it, both correctly.
     } else {
       this.generation += 1;
       this.cache.clear();
+      this.valuesCache.clear();
     }
     this.emit();
   }
@@ -113,44 +142,73 @@ export class IndicatorStore {
       : this.source.getBarSeries(normalized, this.settings.atr.timeframe);
     const dailyBars = this.source.getDailyBars(normalized);
     const quote = this.source.getLatestQuote(normalized);
+    const barsFp = barsFingerprint(bars1m);
+    const atrFp = atrBars === bars1m ? 'same-1m-series' : barsFingerprint(atrBars);
+    const dailyFp = barsFingerprint(dailyBars);
     const fingerprint = [
-      barsFingerprint(bars1m),
-      atrBars === bars1m ? 'same-1m-series' : barsFingerprint(atrBars),
-      barsFingerprint(dailyBars),
+      barsFp,
+      atrFp,
+      dailyFp,
       quote ? `${quote.timestamp}/${quote.last}/${quote.volumeToday}/${quote.dayHigh}/${quote.dayLow}` : '-',
     ].join('|');
     const cached = this.cache.get(normalized);
     if (cached && cached.generation === generation && cached.minute === minute && cached.fingerprint === fingerprint) return cached.state;
 
-    const state = this.compute(normalized, atMs, bars1m, atrBars, dailyBars, quote);
+    // Quote-only ticks reuse the identical values object (see ValuesCacheEntry).
+    const vcached = this.valuesCache.get(normalized);
+    let session: SessionSnapshot;
+    let values: SessionCalculations;
+    if (
+      vcached !== undefined &&
+      vcached.generation === this.generation &&
+      vcached.minute === minute &&
+      vcached.barsFp === barsFp &&
+      vcached.atrFp === atrFp &&
+      vcached.dailyFp === dailyFp
+    ) {
+      session = vcached.session;
+      values = vcached.values;
+    } else {
+      session = sessionFor(atMs, this.settings.session);
+      values = calculateSessionIndicators(
+        bars1m,
+        atrBars,
+        dailyBars,
+        session,
+        this.settings,
+        etDayKey
+      );
+      this.valuesCache.set(normalized, {
+        generation: this.generation,
+        minute,
+        barsFp,
+        atrFp,
+        dailyFp,
+        session,
+        values,
+      });
+    }
+
+    const state = this.assemble(normalized, atMs, session, values, quote, bars1m, atrBars);
     this.cache.set(normalized, { generation, minute, fingerprint, state });
     return state;
   }
 
-  private compute(
+  /** Freshness shell around cached values: cheap, per-call, quote-driven. */
+  private assemble(
     symbol: string,
     atMs: number,
+    session: SessionSnapshot,
+    values: SessionCalculations,
+    quote: Level1Quote | null,
     bars1m: CandleBar[],
-    atrBars: CandleBar[],
-    dailyBars: CandleBar[],
-    quote: Level1Quote | null
+    atrBars: CandleBar[]
   ): IndicatorState {
-    const settings = this.settings;
-    const session = sessionFor(atMs, settings.session);
-    const values = calculateSessionIndicators(
-      bars1m,
-      atrBars,
-      dailyBars,
-      session,
-      settings,
-      etDayKey
-    );
-
     const latestBarTimestampMs = maxNullable(maxTimestamp(bars1m), maxTimestamp(atrBars));
     const quoteTimestampMs = quote?.timestamp ?? null;
     const latestTimestamp = maxNullable(latestBarTimestampMs, quoteTimestampMs);
     const ageMs = latestTimestamp === null ? null : Math.max(0, atMs - latestTimestamp);
-    const stale = ageMs === null || ageMs > settings.freshnessMs;
+    const stale = ageMs === null || ageMs > this.settings.freshnessMs;
 
     return {
       symbol,
@@ -162,8 +220,8 @@ export class IndicatorStore {
       values,
       unavailableReasons: {
         vwap: values.vwap ? null : 'No positive-volume bars in the configured session window.',
-        atr: values.atr ? null : `Requires at least ${settings.atr.period + 1} valid ${settings.atr.timeframe} bars.`,
-        rvol: values.rvol ? null : `No completed daily-volume history in the ${settings.rvol.windowDays}-day window.`,
+        atr: values.atr ? null : `Requires at least ${this.settings.atr.period + 1} valid ${this.settings.atr.timeframe} bars.`,
+        rvol: values.rvol ? null : `No completed daily-volume history in the ${this.settings.rvol.windowDays}-day window.`,
         hod: values.hod ? null : 'No bars in the configured HOD/LOD session window.',
         lod: values.lod ? null : 'No bars in the configured HOD/LOD session window.',
         premarketHigh: values.premarketHigh ? null : 'No current-day premarket bars (04:00–09:30 ET).',

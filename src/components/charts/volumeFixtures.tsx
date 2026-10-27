@@ -836,7 +836,7 @@ const SPY_REAL_ROWS: ReadonlyArray<readonly [number, number, number, number, num
   [1790971140000, 769.675, 769.73, 769.51, 769.55, 428609],
 ];
 
-const SPY_REAL_BARS: CandleBar[] = SPY_REAL_ROWS.map(([timestamp, open, high, low, close, volume]) => ({
+export const SPY_REAL_BARS: CandleBar[] = SPY_REAL_ROWS.map(([timestamp, open, high, low, close, volume]) => ({
   symbol: 'SPY',
   timeframe: '1m' as Timeframe,
   timestamp,

@@ -81,17 +81,24 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
   const toggleIndicator = (key: keyof typeof indicatorsEnabled) => {
     setIndicatorsEnabled((current) => ({ ...current, [key]: !current[key] }));
   };
-  const indicatorOverlay = {
-    vwapPoints: indicators.values.vwapHistory.flatMap((session) => session.points),
-    vwapValue: indicators.values.vwap?.value ?? null,
-    atrValue: indicators.values.atr?.value ?? null,
-    vwapEnabled: indicatorsEnabled.vwap,
-    atrEnabled: indicatorsEnabled.atr,
-    showVwap: indicatorsEnabled.vwap,
-    showAtr: indicatorsEnabled.atr,
-    onToggleVwap: () => toggleIndicator('vwap'),
-    onToggleAtr: () => toggleIndicator('atr'),
-  };
+  // Memoized so a quote-only tick (new `indicators` shell, IDENTICAL `values`
+  // reference via the store's values cache) does not rebuild the overlay object and
+  // invalidate every chart geometry memo below.
+  const indicatorOverlay = useMemo(
+    () => ({
+      vwapPoints: indicators.values.vwapHistory.flatMap((session) => session.points),
+      vwapValue: indicators.values.vwap?.value ?? null,
+      atrValue: indicators.values.atr?.value ?? null,
+      vwapEnabled: indicatorsEnabled.vwap,
+      atrEnabled: indicatorsEnabled.atr,
+      showVwap: indicatorsEnabled.vwap,
+      showAtr: indicatorsEnabled.atr,
+      onToggleVwap: () => toggleIndicator('vwap'),
+      onToggleAtr: () => toggleIndicator('atr'),
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [indicators.values, indicatorsEnabled.vwap, indicatorsEnabled.atr]
+  );
 
   const onCreateLevel = useCallback(
     (price: number) => {
