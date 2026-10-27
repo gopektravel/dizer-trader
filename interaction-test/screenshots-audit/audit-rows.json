@@ -1,0 +1,134 @@
+[
+ {
+  "id": "session-replay",
+  "mounted": true,
+  "status": "NOT TESTED",
+  "detail": "TRADE EVENTS (0) | (none yet — STEP or PLAY the session)"
+ },
+ {
+  "id": "add-limit",
+  "mounted": true,
+  "status": "PASS",
+  "detail": "PASS | All executed checks match the rule: max two adds, third refused with no mutation. | Step 4 of 4 — THIRD ADD REFUSED — DOUBLE at 99.72 hits the 2/2 limit | Third add rejected: maximum two adds per trade. | Add refused: the sequence already has 2/2 adds (maximum 2 per sequence). A full exit starts a ne"
+ },
+ {
+  "id": "hammer01",
+  "mounted": true,
+  "status": "PASS",
+  "detail": "PASS | All executed checks match the rule: half exits exactly at the +4 ATR target, stops unchanged, remainder stopped to FLAT, adds 0/2. | Step 6 of 6 — PROTECTIVE STOP 2 — price reaches the second stop leg, position closed to FLAT | Accepted — position flat: 375 shares @ 100.57 | The reversal crossed the "
+ },
+ {
+  "id": "hammer02",
+  "mounted": true,
+  "status": "PASS",
+  "detail": "PASS | Two engine stop legs fired in order, no take-profit, no adds, FLAT with the loss reconciled, and R measured against the configured riskUSD. | Step 5 of 5 — PROTECTIVE STOP 2 — final stop leg fills, position closed to FLAT | Accepted — second protective stop filled: 250 shares @ 100.57 · FLAT | The la"
+ },
+ {
+  "id": "hammer-entry-exit",
+  "mounted": true,
+  "status": "PASS",
+  "detail": "PASS — Hammer entry + full stop (SIMULATION) — 3/3 checks | Position: FLAT | Events: ENTRY, PARTIAL_STOP, FULL_STOP | Checks: | ✓ event ENTRY present — observed | ✓ event FULL_STOP present — observed | ✓ final position — expected FLAT, got FLAT | Timeline: | 1. Feed the breakout+rejection bars; engine opens the Ham"
+ },
+ {
+  "id": "stale-feed-refusal",
+  "mounted": true,
+  "status": "PASS",
+  "detail": "PASS — Stale feed refuses entry (SIMULATION) — 3/3 checks | Position: FLAT | Events: NO_TRADE | Refusals: QUOTE_STALE | Checks: | ✓ event NO_TRADE present — observed | ✓ final position — expected FLAT, got FLAT | ✓ refusal QUOTE_STALE present — observed | Timeline: | 1. Feed stale bars; entry refused. | NO_TRADE · pos:"
+ },
+ {
+  "id": "eod-close",
+  "mounted": true,
+  "status": "PASS",
+  "detail": "PASS — EOD flatten at 16:00 ET (SIMULATION) — 3/3 checks | Position: FLAT | Events: ENTRY, STOP_CANCELLED, EOD_FLATTEN | Checks: | ✓ event ENTRY present — observed | ✓ event EOD_FLATTEN present — observed | ✓ final position — expected FLAT, got FLAT | Timeline: | 1. Open the Hammer short. | ENTRY · pos: SHORT | ↳ ENTRY"
+ },
+ {
+  "id": "volcano-confirmed-long",
+  "mounted": true,
+  "status": "PASS",
+  "detail": "PASS — Volcano LONG confirmed (SIMULATION) — 2/2 checks | Position: LONG | Events: ENTRY | Checks: | ✓ event ENTRY present — observed | ✓ final position — expected LONG, got LONG | Timeline: | 1. Cross above $100 with a bullish confirmation; Volcano opens the LONG. | ENTRY · pos: LONG | ↳ ENTRY_VOLCANO: ENTRY VOLCANO"
+ },
+ {
+  "id": "volcano-no-confirmation",
+  "mounted": true,
+  "status": "PASS",
+  "detail": "PASS — Volcano refusal — no confirmation (SIMULATION) — 3/3 checks | Position: FLAT | Events: NO_TRADE | Refusals: NO_CONFIRMATION, SETUP_NOT_PERMITTED, SETUP_NOT_PERMITTED | Checks: | ✓ event NO_TRADE present — observed | ✓ final position — expected FLAT, got FLAT | ✓ refusal NO_CONFIRMATION present — observed | T"
+ },
+ {
+  "id": "volcano-not-eligible-at-open",
+  "mounted": true,
+  "status": "PASS",
+  "detail": "PASS — Volcano refusal — before 09:31 ET (SIMULATION) — 3/3 checks | Position: FLAT | Events: NO_TRADE | Refusals: VOLCANO_NOT_ELIGIBLE_UNTIL, SETUP_NOT_PERMITTED, SETUP_NOT_PERMITTED | Checks: | ✓ event NO_TRADE present — observed | ✓ final position — expected FLAT, got FLAT | ✓ refusal VOLCANO_NOT_ELIGIBLE_UNTI"
+ },
+ {
+  "id": "volcano-price-floor",
+  "mounted": true,
+  "status": "PASS",
+  "detail": "PASS — Volcano refusal — below $5 (SIMULATION) — 3/3 checks | Position: FLAT | Events: NO_TRADE | Refusals: VOLCANO_PRICE_FLOOR, SETUP_NOT_PERMITTED, SETUP_NOT_PERMITTED | Checks: | ✓ event NO_TRADE present — observed | ✓ final position — expected FLAT, got FLAT | ✓ refusal VOLCANO_PRICE_FLOOR present — observed | "
+ },
+ {
+  "id": "volcano-new-trade-cutoff",
+  "mounted": true,
+  "status": "PASS",
+  "detail": "PASS — Volcano refusal — 11:30 ET cutoff (SIMULATION) — 3/3 checks | Position: FLAT | Events: NO_TRADE | Refusals: NEW_TRADE_CUTOFF, SETUP_NOT_PERMITTED, SETUP_NOT_PERMITTED | Checks: | ✓ event NO_TRADE present — observed | ✓ final position — expected FLAT, got FLAT | ✓ refusal NEW_TRADE_CUTOFF present — observed"
+ },
+ {
+  "id": "volcano-management-after-cutoff",
+  "mounted": true,
+  "status": "PASS",
+  "detail": "PASS — Management after the 11:30 ET cutoff (SIMULATION) — 3/3 checks | Position: LONG | Events: ENTRY, ADD | Checks: | ✓ event ENTRY present — observed | ✓ event ADD present — observed | ✓ final position — expected LONG, got LONG | Timeline: | 1. Open the initial Volcano LONG at 10:00 ET. | ENTRY · pos: LONG | ↳ ENTRY"
+ },
+ {
+  "id": "hammer-window-expired",
+  "mounted": true,
+  "status": "PASS",
+  "detail": "PASS — Hammer refusal — rejection window expired (SIMULATION) — 3/3 checks | Position: FLAT | Events: NO_TRADE | Refusals: SETUP_NOT_PERMITTED, WINDOW_EXPIRED_NO_REJECTION, SETUP_NOT_PERMITTED | Checks: | ✓ event NO_TRADE present — observed | ✓ final position — expected FLAT, got FLAT | ✓ refusal WINDOW_EXPIRED_N"
+ },
+ {
+  "id": "hammer-failed-attempts-block",
+  "mounted": true,
+  "status": "PASS",
+  "detail": "PASS — Hammer — two failed attempts block the third (SIMULATION) — 6/6 checks | Position: FLAT | Events: ENTRY, PARTIAL_STOP, FULL_STOP, NO_TRADE | Refusals: HAMMER_FAILED_ATTEMPTS_EXHAUSTED | Checks: | ✓ event ENTRY present — observed | ✓ event PARTIAL_STOP present — observed | ✓ event FULL_STOP present — observ"
+ },
+ {
+  "id": "floor-break-confirmed-short",
+  "mounted": true,
+  "status": "PASS",
+  "detail": "PASS — Floor Break SHORT confirmed (SIMULATION) — 2/2 checks | Position: SHORT | Events: ENTRY | Checks: | ✓ event ENTRY present — observed | ✓ final position — expected SHORT, got SHORT | Timeline: | 1. Break below $100 with a selling confirmation; Floor Break opens the SHORT. | ENTRY · pos: SHORT | ↳ ENTRY_FLOOR_BR"
+ },
+ {
+  "id": "floor-break-no-confirmation",
+  "mounted": true,
+  "status": "PASS",
+  "detail": "PASS — Floor Break refusal — no confirmation (SIMULATION) — 3/3 checks | Position: FLAT | Events: NO_TRADE | Refusals: SETUP_NOT_PERMITTED, SETUP_NOT_PERMITTED, NO_CONFIRMATION | Checks: | ✓ event NO_TRADE present — observed | ✓ final position — expected FLAT, got FLAT | ✓ refusal NO_CONFIRMATION present — observ"
+ },
+ {
+  "id": "floor-break-cutoff",
+  "mounted": true,
+  "status": "PASS",
+  "detail": "PASS — Floor Break refusal — 10:00 ET cutoff (SIMULATION) — 3/3 checks | Position: FLAT | Events: NO_TRADE | Refusals: SETUP_NOT_PERMITTED, SETUP_NOT_PERMITTED, FLOOR_BREAK_CUTOFF | Checks: | ✓ event NO_TRADE present — observed | ✓ final position — expected FLAT, got FLAT | ✓ refusal FLOOR_BREAK_CUTOFF present — "
+ },
+ {
+  "id": "floor-break-add-limit",
+  "mounted": true,
+  "status": "PASS",
+  "detail": "PASS — Floor Break — two adds then ADD_LIMIT_EXCEEDED (SIMULATION) — 5/5 checks | Position: SHORT | Events: ENTRY, ADD, NO_TRADE | Refusals: ADD_LIMIT_EXCEEDED | Checks: | ✓ event ENTRY present — observed | ✓ event ADD present — observed | ✓ event NO_TRADE present — observed | ✓ final position — expected SHORT, got"
+ },
+ {
+  "id": "shared-profit-targets-4r-10r",
+  "mounted": true,
+  "status": "PASS",
+  "detail": "PASS — Profit targets +4R then +10R (SIMULATION) — 4/4 checks | Position: LONG | Events: ENTRY, TAKE_PROFIT_4R, TAKE_PROFIT_10R | Checks: | ✓ event ENTRY present — observed | ✓ event TAKE_PROFIT_4R present — observed | ✓ event TAKE_PROFIT_10R present — observed | ✓ final position — expected LONG, got LONG | Timelin"
+ },
+ {
+  "id": "shared-vwap-trail-monotonic",
+  "mounted": true,
+  "status": "PASS",
+  "detail": "PASS — VWAP trail never loosens (SIMULATION) — 3/3 checks | Position: LONG | Events: ENTRY, STOP_TRAILED | Checks: | ✓ event ENTRY present — observed | ✓ event STOP_TRAILED present — observed | ✓ final position — expected LONG, got LONG | Timeline: | 1. Open the Volcano LONG at $100.30 with its $100.09 stop. | ENTRY "
+ },
+ {
+  "id": "shared-vwap-stop-merge",
+  "mounted": true,
+  "status": "PASS",
+  "detail": "PASS — VWAP stop merge (SIMULATION) — 5/5 checks | Position: FLAT | Events: ENTRY, STOP_TRAILED, STOP_MERGED, FULL_STOP | Checks: | ✓ event ENTRY present — observed | ✓ event STOP_TRAILED present — observed | ✓ event STOP_MERGED present — observed | ✓ event FULL_STOP present — observed | ✓ final position — expected"
+ }
+]
