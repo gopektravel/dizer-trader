@@ -2,6 +2,7 @@ import React, { useState, useCallback, useMemo } from 'react';
 import { AddLimitLabPanel } from './AddLimitLabPanel';
 import { Hammer01LabPanel } from './Hammer01LabPanel';
 import { Hammer02LabPanel } from './Hammer02LabPanel';
+import { ReplayLabPanel } from './ReplayLabPanel';
 import { GenericScenarioLabPanel } from './GenericScenarioLabPanel';
 import { LAB_SCENARIOS } from '../../scenario/labCatalog';
 
@@ -102,7 +103,9 @@ export const ScenarioLabPanel: React.FC = () => {
 
       {/* ── Loaded scenario panel ────────────────────────────────────────── */}
       <div style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
-        {selected.id === 'hammer01' ? (
+        {selected.id === 'session-replay' ? (
+          <ReplayLabPanel />
+        ) : selected.id === 'hammer01' ? (
           <Hammer01LabPanel />
         ) : selected.id === 'hammer02' ? (
           <Hammer02LabPanel />

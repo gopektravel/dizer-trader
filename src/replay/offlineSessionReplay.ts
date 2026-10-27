@@ -115,41 +115,91 @@ function hashString(input: string): string {
   return (h >>> 0).toString(16).padStart(8, '0');
 }
 
-export function runOfflineSessionReplay(options: ReplayRunOptions): ReplayResult {
-  const { bars } = options;
-  if (bars.length === 0) throw new Error('runOfflineSessionReplay: empty bars');
-  const symbol = (options.symbol ?? bars[0].symbol ?? 'SPY').trim().toUpperCase();
-  const evaluateFromIndex = options.evaluateFromIndex ?? 24;
+/** Incremental historical replay: the REAL engine, one closed bar per `step()`. */
+export class OfflineSessionPlayer {
+  readonly symbol: string;
+  readonly bars: readonly CandleBar[];
+  readonly levels: readonly ReplayLevelSpec[];
+  readonly evaluateFromIndex: number;
+  private nowMs: number;
+  private engine: PaperExecutionEngine;
+  private armedLevels: KeyLevel[];
+  private index = 0;
+  private readonly steps: ReplayStep[] = [];
+  private readonly events: ExecutionEvent[] = [];
+  private readonly hashParts: string[] = [];
 
-  let nowMs = bars[0].timestamp;
-  const engine = new PaperExecutionEngine({
-    settings: { riskUSD: 10, ...(options.settings ?? {}) },
-    now: () => nowMs,
-  });
-  const armedLevels = buildReplayLevels(symbol, options.levels);
+  constructor(private readonly options: ReplayRunOptions) {
+    const { bars } = options;
+    if (bars.length === 0) throw new Error('OfflineSessionPlayer: empty bars');
+    this.bars = bars;
+    this.symbol = (options.symbol ?? bars[0].symbol ?? 'SPY').trim().toUpperCase();
+    this.levels = options.levels;
+    this.evaluateFromIndex = options.evaluateFromIndex ?? 24;
+    this.nowMs = bars[0].timestamp;
+    this.engine = this.freshEngine();
+    this.armedLevels = buildReplayLevels(this.symbol, this.levels);
+  }
 
-  const steps: ReplayStep[] = [];
-  const events: ExecutionEvent[] = [];
-  const hashParts: string[] = [];
+  private freshEngine(): PaperExecutionEngine {
+    const self = this;
+    return new PaperExecutionEngine({
+      settings: { riskUSD: 10, ...(self.options.settings ?? {}) },
+      now: () => self.nowMs,
+    });
+  }
 
-  for (let i = 0; i < bars.length; i += 1) {
-    const bar = bars[i];
-    nowMs = bar.timestamp;
-    const window = bars.slice(0, i + 1);
+  /** Bars revealed so far (chart progression). */
+  get revealedBars(): CandleBar[] {
+    return this.bars.slice(0, this.index) as CandleBar[];
+  }
+
+  get cursor(): number {
+    return this.index;
+  }
+
+  get total(): number {
+    return this.bars.length;
+  }
+
+  get done(): boolean {
+    return this.index >= this.bars.length;
+  }
+
+  get completedSteps(): readonly ReplayStep[] {
+    return this.steps;
+  }
+
+  get allEvents(): readonly ExecutionEvent[] {
+    return this.events;
+  }
+
+  getPosition(): { readonly direction: string | null; readonly openQty: number } {
+    const position = this.engine.getPosition(this.symbol);
+    return { direction: position?.direction ?? null, openQty: position?.quantity ?? 0 };
+  }
+
+  /** Advance exactly one closed bar. Returns null when the session is exhausted. */
+  step(): ReplayStep | null {
+    const i = this.index;
+    if (i >= this.bars.length) return null;
+    const bar = this.bars[i];
+    this.nowMs = bar.timestamp;
+    const window = this.bars.slice(0, i + 1);
     const vwap = calculateVwap(window)?.value ?? null;
 
     let signalKind: string | null = null;
     let rejectionCodes: string[] = [];
     const stepEvents: ExecutionEvent[] = [];
 
-    if (i >= evaluateFromIndex && armedLevels.length > 0) {
-      const verdict = engine.evaluate({
-        symbol,
+    if (i >= this.evaluateFromIndex && this.armedLevels.length > 0) {
+      const verdict = this.engine.evaluate({
+        symbol: this.symbol,
         price: bar.close,
         atr: null,
         vwap,
         bars: window,
-        armedLevels,
+        armedLevels: this.armedLevels,
         atMs: bar.timestamp,
       });
       signalKind = verdict.signal ? `${verdict.signal.setup}:${verdict.signal.direction}` : null;
@@ -157,61 +207,64 @@ export function runOfflineSessionReplay(options: ReplayRunOptions): ReplayResult
       stepEvents.push(...verdict.events);
     }
 
-    const positionBefore = engine.getPosition(symbol);
-    if (positionBefore) {
-      stepEvents.push(...engine.onPrice({ symbol, price: bar.close, atMs: bar.timestamp, vwap: vwap ?? undefined }));
+    if (this.engine.getPosition(this.symbol)) {
+      stepEvents.push(
+        ...this.engine.onPrice({ symbol: this.symbol, price: bar.close, atMs: bar.timestamp, vwap: vwap ?? undefined })
+      );
     }
     // EOD is clock-driven in production (`checkEodDue`); run it per step so a session
     // that extends to/past the close flattens exactly like the live app.
-    stepEvents.push(...engine.checkEodDue(bar.timestamp));
+    stepEvents.push(...this.engine.checkEodDue(bar.timestamp));
 
-    events.push(...stepEvents);
-    const position = engine.getPosition(symbol);
-    const direction = position?.direction ?? null;
-    const openQty = position?.quantity ?? 0;
+    this.events.push(...stepEvents);
+    const position = this.getPosition();
     const eventKinds = stepEvents.map((e) => e.kind);
-    steps.push({
+    const step: ReplayStep = {
       barTimestamp: bar.timestamp,
       close: bar.close,
       vwap,
       signalKind,
       rejectionCodes,
       eventKinds,
-      position: { direction, openQty },
-    });
-    hashParts.push(
-      `${i}|${signalKind ?? '-'}|${rejectionCodes.join('+')}|${eventKinds.join('+')}|${direction ?? 'FLAT'}:${openQty}`
+      position,
+    };
+    this.steps.push(step);
+    this.hashParts.push(
+      `${i}|${signalKind ?? '-'}|${rejectionCodes.join('+')}|${eventKinds.join('+')}|${position.direction ?? 'FLAT'}:${position.openQty}`
     );
+    this.index += 1;
+    return step;
   }
 
-  const last = engine.getPosition(symbol);
-  return {
-    label: REPLAY_LABEL,
-    symbol,
-    steps,
-    events,
-    finalDirection: last?.direction ?? null,
-    finalOpenQty: last?.quantity ?? 0,
-    determinismHash: hashString(hashParts.join('\n')),
-  };
-}
-
-/** Step/player wrapper with ScenarioRunner-style controls (reset/step/runAll). */
-export class OfflineSessionPlayer {
-  private result: ReplayResult | null = null;
-
-  constructor(private readonly options: ReplayRunOptions) {}
-
   runAll(): ReplayResult {
-    this.result = runOfflineSessionReplay(this.options);
-    return this.result;
+    while (!this.done) this.step();
+    return this.result();
+  }
+
+  result(): ReplayResult {
+    const position = this.getPosition();
+    return {
+      label: REPLAY_LABEL,
+      symbol: this.symbol,
+      steps: [...this.steps],
+      events: [...this.events],
+      finalDirection: position.direction,
+      finalOpenQty: position.openQty,
+      determinismHash: hashString(this.hashParts.join('\n')),
+    };
   }
 
   reset(): void {
-    this.result = null;
+    this.nowMs = this.bars[0].timestamp;
+    this.engine = this.freshEngine();
+    this.armedLevels = buildReplayLevels(this.symbol, this.levels);
+    this.index = 0;
+    this.steps.length = 0;
+    this.events.length = 0;
+    this.hashParts.length = 0;
   }
+}
 
-  getResult(): ReplayResult | null {
-    return this.result;
-  }
+export function runOfflineSessionReplay(options: ReplayRunOptions): ReplayResult {
+  return new OfflineSessionPlayer(options).runAll();
 }

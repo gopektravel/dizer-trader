@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { SPY_REAL_BARS } from '../../components/charts/volumeFixtures';
 import { calculateVwap } from '../../indicators/calculations';
-import { runOfflineSessionReplay } from '../offlineSessionReplay';
+import { runOfflineSessionReplay, OfflineSessionPlayer } from '../offlineSessionReplay';
 
 const LEVELS = [{ price: 765.0, direction: 'SHORT' as const, setupPermission: ['FLOOR_BREAK'] as const }];
 
@@ -55,5 +55,28 @@ describe('offlineSessionReplay', () => {
 
   it('rejects empty input instead of fabricating a session', () => {
     expect(() => runOfflineSessionReplay({ symbol: 'SPY', bars: [], levels: LEVELS })).toThrow();
+  });
+
+  it('incremental stepping matches runAll exactly; reset restarts deterministically', () => {
+    const bars = SPY_REAL_BARS.slice(0, 120);
+    const stepped = new OfflineSessionPlayer({ symbol: 'SPY', bars, levels: LEVELS });
+    expect(stepped.cursor).toBe(0);
+    expect(stepped.total).toBe(120);
+    expect(stepped.done).toBe(false);
+    let n = 0;
+    while (!stepped.done) {
+      expect(stepped.step()).not.toBeNull();
+      n += 1;
+      expect(stepped.revealedBars).toHaveLength(n);
+    }
+    expect(stepped.step()).toBeNull();
+    const viaSteps = stepped.result();
+    const viaRun = runOfflineSessionReplay({ symbol: 'SPY', bars, levels: LEVELS });
+    expect(viaSteps.determinismHash).toBe(viaRun.determinismHash);
+    expect(viaSteps.events.map((e) => e.kind)).toEqual(viaRun.events.map((e) => e.kind));
+    stepped.reset();
+    expect(stepped.cursor).toBe(0);
+    expect(stepped.revealedBars).toHaveLength(0);
+    expect(stepped.runAll().determinismHash).toBe(viaRun.determinismHash);
   });
 });

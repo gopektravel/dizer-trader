@@ -1038,9 +1038,13 @@ export class PaperExecutionEngine {
    * §AFTER THE FIRST PROFIT — switch the stop allocation from 75/25 to 50/50.
    *
    * BEFORE the first profit-taking, an accepted add installs 75% NEW / 25% OLD. The moment
-   * the +4R take books its first profit, the REMAINING shares are re-allocated 50/50: half
+   * a +4R take books profit, the REMAINING shares are re-allocated 50/50: half
    * at the NEW group's price (the add's fill ± 1 observed ATR) and half at the OLD group's
    * price (the most protective valid pre-add stop).
+   *
+   * RE-ARMING (Beta 0.1.15, approved rule): a later successful ADD resets the profit
+   * milestones and re-establishes 75/25, so the NEXT +4R take runs this rebalance again.
+   * The flags are one-shot per ADD cycle, not once per sequence.
    *
    * WHY IT IS SAFE: the OLD group is the MORE protective of the two (it is the most
    * protective pre-add stop), so the shares that move from NEW to OLD get a TIGHTER stop, not
@@ -1239,7 +1243,8 @@ export class PaperExecutionEngine {
       this.reconcile(state);
 
       // §AFTER THE FIRST PROFIT — the stop allocation switches from 75/25 to 50/50.
-      // The +4R take is the FIRST profit-taking event, so this runs there and nowhere else.
+      // Each +4R take runs this (the flags are one-shot per ADD cycle: a later ADD
+      // re-arms them, so a second +4R take after an ADD rebalances again).
       const rebalance =
         target.event === 'TAKE_PROFIT_4R' ? this.rebalanceTo5050AfterFirstProfit(state) : null;
 
@@ -1712,6 +1717,17 @@ export class PaperExecutionEngine {
 
     if (signal.setup === 'HAMMER') this.countAttempt(signal.keyLevelId, symbol);
     if (isAdd) state.addCount += 1;
+    // APPROVED RULE — +4R/ADD ordering (Beta 0.1.15): every successful ADD re-arms the
+    // profit milestones, even when +4R already fired. New shares change the position's
+    // economics, so a take booked before the ADD must not suppress profit-taking after
+    // it. The 75/25 allocation was just established above; the next successful +4R take
+    // flips the flags back on and the 50/50 rebalance runs again.
+    if (isAdd && (state.fourRTaken || state.tenRTaken)) {
+      state.fourRTaken = false;
+      state.tenRTaken = false;
+      reallocationNote +=
+        ' Profit milestones re-armed by this ADD: the next +4R take transitions the stops to 50/50 again.';
+    }
     state.stoppedSinceEntry = false;
     this.reconcile(state);
 
@@ -1897,6 +1913,15 @@ export class PaperExecutionEngine {
     state.lastVwapAdd = { vwap: input.vwap, atMs, eventId };
     state.stoppedSinceEntry = false;
     state.addCount += 1;
+    // APPROVED RULE — +4R/ADD ordering (Beta 0.1.15): see executeSignal. A successful
+    // VWAP ADD re-arms the profit milestones; the next +4R take flips them back on and
+    // rebalances to 50/50.
+    let milestonesRearmed = false;
+    if (state.fourRTaken || state.tenRTaken) {
+      state.fourRTaken = false;
+      state.tenRTaken = false;
+      milestonesRearmed = true;
+    }
     if (!isReentry) {
       state.vwapAddCount += 1;
     }
@@ -1933,7 +1958,7 @@ export class PaperExecutionEngine {
         stopStructureAfter: this.stopViews(state),
         positionBefore: positionBefore ?? undefined,
         positionAfter: this.positionView(state) ?? undefined,
-        reason: `${entryKind}: VWAP ${input.vwap.toFixed(2)} cross at ${input.price.toFixed(2)}. ${sizing.shares} sh added; 75/25 reallocation: ${reallocated.newLeg.quantity} sh NEW @ ${reallocated.newLeg.stopPrice.toFixed(2)} (fill ± 1 ATR), ${oldLeg?.quantity ?? 0} sh OLD at ${(oldLeg?.stopPrice ?? 0).toFixed(2)} (most protective pre-add stop).`,
+        reason: `${entryKind}: VWAP ${input.vwap.toFixed(2)} cross at ${input.price.toFixed(2)}. ${sizing.shares} sh added; 75/25 reallocation: ${reallocated.newLeg.quantity} sh NEW @ ${reallocated.newLeg.stopPrice.toFixed(2)} (fill ± 1 ATR), ${oldLeg?.quantity ?? 0} sh OLD at ${(oldLeg?.stopPrice ?? 0).toFixed(2)} (most protective pre-add stop).${milestonesRearmed ? ' Profit milestones re-armed by this ADD: the next +4R take transitions the stops to 50/50 again.' : ''}`,
         reasonCode: 'VWAP_ADD_HAMMER',
       }),
     ];
@@ -2819,6 +2844,14 @@ export class PaperExecutionEngine {
 
     state.stops = reallocated.allLegs;
     state.addCount += 1;
+    // APPROVED RULE — +4R/ADD ordering (Beta 0.1.15): see executeSignal. A successful
+    // manual DOUBLE re-arms the profit milestones; the next +4R take rebalances to 50/50.
+    let milestonesRearmed = false;
+    if (state.fourRTaken || state.tenRTaken) {
+      state.fourRTaken = false;
+      state.tenRTaken = false;
+      milestonesRearmed = true;
+    }
     this.reconcile(state);
 
     const oldLeg = reallocated.oldLeg;
@@ -2852,7 +2885,7 @@ export class PaperExecutionEngine {
         averageEntryBefore: positionBefore?.averageEntry,
         averageEntryAfter: positionAfter?.averageEntry,
         openPnLAfter: positionAfter?.openPnL,
-        reason: `DOUBLE ${state.direction}: ${sizing.shares} sh @ ${price.toFixed(2)} = 1R of $${sizing.totalRiskUSD.toFixed(2)} at ATR(14) $${sizing.atr.toFixed(4)}. notional ${notionalUSD.toFixed(2)} against a $${this.settings.startingBalanceUSD.toFixed(2)} starting balance — leverage allowed; reported only, never capped. 75/25 reallocation: ${reallocated.newLeg.quantity} sh NEW @ ${reallocated.newLeg.stopPrice.toFixed(2)} (fill ± 1 ATR), ${oldLeg?.quantity ?? 0} sh OLD at ${(oldLeg?.stopPrice ?? 0).toFixed(2)} (most protective pre-add stop).`,
+        reason: `DOUBLE ${state.direction}: ${sizing.shares} sh @ ${price.toFixed(2)} = 1R of $${sizing.totalRiskUSD.toFixed(2)} at ATR(14) $${sizing.atr.toFixed(4)}. notional ${notionalUSD.toFixed(2)} against a $${this.settings.startingBalanceUSD.toFixed(2)} starting balance — leverage allowed; reported only, never capped. 75/25 reallocation: ${reallocated.newLeg.quantity} sh NEW @ ${reallocated.newLeg.stopPrice.toFixed(2)} (fill ± 1 ATR), ${oldLeg?.quantity ?? 0} sh OLD at ${(oldLeg?.stopPrice ?? 0).toFixed(2)} (most protective pre-add stop).${milestonesRearmed ? ' Profit milestones re-armed by this ADD: the next +4R take transitions the stops to 50/50 again.' : ''}`,
         reasonCode: 'MANUAL_DOUBLE',
       }),
     ];

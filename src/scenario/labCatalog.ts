@@ -9,7 +9,7 @@ import type { Scenario } from './ScenarioLab';
 import { ALL_SCENARIOS as GENERIC_SCENARIOS } from './scenarios';
 import { SETUP_SCENARIOS } from './setupScenarios';
 
-export type LabScenarioKind = 'visual' | 'generic';
+export type LabScenarioKind = 'visual' | 'generic' | 'replay';
 
 export interface LabScenarioOption {
   readonly id: string;
@@ -87,6 +87,14 @@ const SETUP_LAB_SCENARIOS: readonly LabScenarioOption[] = SETUP_SCENARIOS.map((s
 }));
 
 export const LAB_SCENARIOS: readonly LabScenarioOption[] = [
+  {
+    id: 'session-replay',
+    name: 'Historical session replay',
+    summary:
+      'Steps the real engine through a genuine historical SPY session (390 real 1-minute bars), one closed bar at a time — play, pause, speed, chart progression and trade-event inspection. Isolated, deterministic, no live providers.',
+    kind: 'replay',
+    replay: 'chart',
+  },
   ...VISUAL_SCENARIOS,
   ...SETUP_LAB_SCENARIOS,
 ];

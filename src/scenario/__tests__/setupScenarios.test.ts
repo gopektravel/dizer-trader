@@ -59,7 +59,7 @@ describe('setup scenarios — catalog wiring', () => {
     expect(new Set(SETUP_SCENARIOS.map((s) => s.id)).size).toBe(SETUP_SCENARIOS.length);
 
     expect(ALL_SCENARIOS).toHaveLength(3 + SETUP_SCENARIOS.length);
-    expect(LAB_SCENARIOS).toHaveLength(6 + SETUP_SCENARIOS.length);
+    expect(LAB_SCENARIOS).toHaveLength(7 + SETUP_SCENARIOS.length);
     expect(new Set(LAB_SCENARIOS.map((s) => s.id)).size).toBe(LAB_SCENARIOS.length);
 
     for (const s of SETUP_SCENARIOS) {

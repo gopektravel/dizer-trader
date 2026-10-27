@@ -620,7 +620,7 @@ describe('hammer02 — plain-language explanations and catalog integration (acce
   });
 
   it('15. the catalog now holds every scenario and the five existing ones still work', () => {
-    expect(LAB_SCENARIOS).toHaveLength(6 + SETUP_SCENARIOS.length);
+    expect(LAB_SCENARIOS).toHaveLength(7 + SETUP_SCENARIOS.length);
     const h2 = LAB_SCENARIOS.find((s) => s.id === 'hammer02');
     expect(h2).toBeDefined();
     expect(h2!.kind).toBe('visual');

@@ -377,7 +377,7 @@ describe('hammer01 — plain-language explanations', () => {
 
 describe('hammer01 — catalog integration (acceptance 13)', () => {
   it('the catalog contains every scenario and marks hammer01 as a visual chart replay', () => {
-    expect(LAB_SCENARIOS).toHaveLength(6 + SETUP_SCENARIOS.length);
+    expect(LAB_SCENARIOS).toHaveLength(7 + SETUP_SCENARIOS.length);
     const h = LAB_SCENARIOS.find((s) => s.id === 'hammer01');
     expect(h).toBeDefined();
     expect(h!.kind).toBe('visual');

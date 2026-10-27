@@ -13,6 +13,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { PaperExecutionEngine } from '../engine';
+import { CLEAN_FLUSH_DEFINITION } from '../setups';
 import { sanitizePersistedState } from '../persistence';
 import {
   atEtMinute,
@@ -235,6 +236,11 @@ describe('lifecycle 5 — Floor Break ADD: 75/25 allocation and stop lineage', (
 });
 
 describe('lifecycle 6 — spread, time, volume, setup rejections', () => {
+  it('clean-flush stays unquantified: Floor Break remains confirmation-gated by approval', () => {
+    // Founder-approved: keep confirmation-gated, no clean-flush thresholds, no L2/T&S
+    // confirmation. This fails loudly if anyone quantifies the refinement.
+    expect(CLEAN_FLUSH_DEFINITION).toBe('UNDEFINED');
+  });
   it('NO_CONFIRMATION without evidence; NEW_TRADE_CUTOFF after 11:30; SETUP_NOT_PERMITTED on empty permission; QUOTE_STALE on old prints', () => {
     // Volume/confirmation refusal.
     const noConf = hammerEngine({ logNoTradeRejections: true });
