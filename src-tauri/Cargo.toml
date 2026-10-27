@@ -1,6 +1,6 @@
 [package]
 name = "dizer-trader"
-version = "0.1.14"
+version = "0.1.15"
 description = "Dizer Trader Day Trading Terminal"
 authors = ["Dizer Trader Team"]
 edition = "2021"
